@@ -7,8 +7,8 @@ import userRouter from './routes/user'
 import authorRouter from './routes/author'
 import editorRouter from './routes/editor'
 import projectRouter from './routes/project'
+import customRoleRouter from './routes/customRole'
 import { requireAuth } from './middleware/requireAuth'
-import { requireRoles } from './middleware/requireRoles'
 import { prisma } from './prisma'
 
 export const app = express()
@@ -24,10 +24,11 @@ app.get('/api/health', async (_req, res) => {
   }
 })
 app.use('/api/auth', authRouter)
-app.use('/api/users', requireAuth, requireRoles('ADMIN'), userRouter)
+app.use('/api/users', requireAuth, userRouter)
 app.use('/api/avtorji', requireAuth, authorRouter)
 app.use('/api/uredniki', editorRouter)
 app.use('/api/projekti', projectRouter)
+app.use('/api/vloge', customRoleRouter)
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'Pot ne obstaja.' }) })
 
 // One public origin keeps the existing HttpOnly, SameSite=Lax login working.

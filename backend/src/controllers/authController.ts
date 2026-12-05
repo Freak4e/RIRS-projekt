@@ -7,6 +7,7 @@ import {
   postUser,
   type NewUser,
 } from '../services/userService'
+import { effectivePermissions } from '../services/permissionService'
 
 type AuthBody = {
   email?: unknown
@@ -101,6 +102,8 @@ export async function loginUser(req: Request, res: Response) {
       ime: user.ime,
       priimek: user.priimek,
       vloge: user.vloge,
+      vloge_po_meri: user.vloge_po_meri,
+      dovoljenja: effectivePermissions(user),
     }
     setAuthCookie(res, createAuthToken(user.id))
     res.json(publicUser)
@@ -124,7 +127,7 @@ export async function currentUser(req: Request, res: Response) {
       res.status(401).json({ error: 'Prijava ni več veljavna.' })
       return
     }
-    res.json(user)
+    res.json({ ...user, dovoljenja: effectivePermissions(user) })
   } catch (error) {
     console.error('Napaka pri preverjanju prijave:', error)
     res.status(500).json({ error: 'Napaka pri preverjanju prijave.' })

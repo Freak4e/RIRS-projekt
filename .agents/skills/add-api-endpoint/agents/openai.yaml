@@ -1,0 +1,3 @@
+interface:
+  display_name: "Add API Endpoint"
+  short_description: "Add safe MohorjevaManager API behavior"

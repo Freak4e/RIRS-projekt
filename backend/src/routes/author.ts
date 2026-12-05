@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { Prisma } from '../generated/prisma/client'
 import { requireAuth } from '../middleware/requireAuth'
-import { requireRoles } from '../middleware/requireRoles'
+import { requirePermission } from '../middleware/requirePermission'
 import {
   createAuthor,
   deleteAuthor,
@@ -60,7 +60,7 @@ authorRouter.get('/', async (_req, res) => {
   }
 })
 
-authorRouter.post('/', requireAuth, requireRoles('GLAVNI_UREDNIK', 'ADMIN'), async (req, res) => {
+authorRouter.post('/', requireAuth, requirePermission('AVTORJI_UPRAVLJANJE'), async (req, res) => {
   const data = parseAuthorData(req.body)
   if (!data) {
     res.status(400).json({ error: 'Podatki avtorja niso veljavni.' })
@@ -92,7 +92,7 @@ authorRouter.get('/:id', async (req, res) => {
   }
 })
 
-authorRouter.patch('/:id', async (req, res) => {
+authorRouter.patch('/:id', requirePermission('AVTORJI_UPRAVLJANJE'), async (req, res) => {
   const id = parseId(req.params.id)
   if (id === null) {
     res.status(400).json({ error: 'ID mora biti pozitivno celo število.' })
@@ -110,7 +110,7 @@ authorRouter.patch('/:id', async (req, res) => {
   }
 })
 
-authorRouter.delete('/:id', async (req, res) => {
+authorRouter.delete('/:id', requirePermission('AVTORJI_UPRAVLJANJE'), async (req, res) => {
   const id = parseId(req.params.id)
   if (id === null) {
     res.status(400).json({ error: 'ID mora biti pozitivno celo število.' })

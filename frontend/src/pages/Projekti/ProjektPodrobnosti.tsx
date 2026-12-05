@@ -39,6 +39,24 @@ const authorFields = [
 const scalarKeys = [...textFields, ...integerFields, ...decimalFields, ...booleanFields].map(([key]) => key)
 const emptyScalars = Object.fromEntries(scalarKeys.map((key) => [key, ''])) as Record<string, string>
 const emptyAuthors = Object.fromEntries(authorFields.map(([key]) => [key, []])) as Record<string, string[]>
+const fieldHelp: Record<string, string> = {
+  sifra: 'Enolična interna številka projekta. Uporabi samo celo število.',
+  navedba_izdaje: 'Na primer: 2., dopolnjena izdaja.',
+  prevod_iz: 'Jezik izvirnika, na primer nemščina ali angleščina.',
+  stevilo_znakov_s_presledki: 'Skupno število znakov rokopisa, vključujoč presledke.',
+  avtorske_pole: 'Obseg besedila v avtorskih polah; dovoljena je decimalna vrednost.',
+  nadizvod: 'Dodatni delež ali količina nad osnovno naklado po internem dogovoru.',
+  cobiss_Id: 'Identifikator zapisa COBISS, če je že dodeljen.',
+  subvencije: 'Naziv razpisa ali kratek opis vira subvencije.',
+  znesek_subvencije: 'Odobreni znesek v EUR, brez simbola valute.',
+  cena_mpc: 'Maloprodajna cena v EUR, brez simbola valute.',
+  jak: 'Označi Da, če je projekt povezan z Javno agencijo za knjigo.',
+}
+const fieldPlaceholders: Record<string, string> = {
+  naslov: 'Npr. Zgodbe iz mesta', sifra: 'Npr. 2026017', leto_izdaje: 'Npr. 2027',
+  navedba_izdaje: 'Npr. 2., dopolnjena izdaja', prevod_iz: 'Npr. nemščina',
+  cobiss_Id: 'Npr. 123456789', avtorske_pole: 'Npr. 12,5', cena_mpc: 'Npr. 29,90',
+}
 
 async function responseError(response: Response) {
   const body = await response.json().catch(() => null) as { error?: string } | null
@@ -57,7 +75,7 @@ function ProjektPodrobnosti() {
   const [loading, setLoading] = useState(!isNew)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const { canManage, loading: permissionsLoading } = usePermissions()
+  const { canManageProjects, loading: permissionsLoading } = usePermissions()
   const completedInputs = [
     ...Object.values(fields),
     ...Object.values(authorIds),
@@ -72,7 +90,7 @@ function ProjektPodrobnosti() {
       if (!response.ok) throw new Error('Seznama avtorjev ni bilo mogoče naložiti.')
       return response.json() as Promise<Author[]>
     }).then((data) => { if (active) setAuthors(data) })
-    const loadEditors = canManage
+    const loadEditors = canManageProjects
       ? apiFetch('/api/uredniki', { credentials: 'include' }).then(async (response) => {
           if (!response.ok) throw new Error('Seznama urednikov ni bilo mogoče naložiti.')
           return response.json() as Promise<Editor[]>
@@ -118,7 +136,7 @@ function ProjektPodrobnosti() {
     }).finally(() => { if (active) setLoading(false) })
 
     return () => { active = false }
-  }, [id, isNew, canManage])
+  }, [id, isNew, canManageProjects])
 
   function setField(key: string, value: string) {
     setFields((current) => ({ ...current, [key]: value }))
@@ -144,7 +162,7 @@ function ProjektPodrobnosti() {
     for (const [key] of decimalFields) result[key] = fields[key] === '' ? null : fields[key]
     for (const [key] of booleanFields) result[key] = fields[key] === '' ? null : fields[key] === 'true'
     for (const [key] of authorFields) result[key] = (authorIds[key] ?? []).map(Number)
-    if (canManage) result.uredniki_na_projektu = editorIds.map(Number)
+    if (canManageProjects) result.uredniki_na_projektu = editorIds.map(Number)
     return result
   }
 
@@ -179,7 +197,7 @@ function ProjektPodrobnosti() {
   }
 
   if (loading) return <p className={styles.message}>Nalaganje podatkov …</p>
-  if (isNew && (permissionsLoading || !canManage)) return <p className={styles.message}>{permissionsLoading ? 'Preverjanje pravic …' : 'Za dodajanje projektov nimaš ustreznih pravic.'}</p>
+  if (isNew && (permissionsLoading || !canManageProjects)) return <p className={styles.message}>{permissionsLoading ? 'Preverjanje pravic …' : 'Za dodajanje projektov nimaš ustreznih pravic.'}</p>
 
   return (
     <section className={styles.page}>
@@ -192,6 +210,7 @@ function ProjektPodrobnosti() {
         {error && <p className={styles.error} role="alert">{error}</p>}
         <form onSubmit={handleSubmit}>
           <h3>Osnovni podatki</h3>
+          <p className={styles.sectionHint}>Najprej vnesi naslov, interno šifro in načrtovano izdajo. Modri gumb <strong>i</strong> razloži manj znana polja.</p>
           <div className={styles.fieldGrid}>
             {textFields.slice(0, 5).map(([key, label]) => <TextField key={key} fieldKey={key} label={label} value={fields[key] ?? ''} onChange={setField} />)}
             {integerFields.slice(0, 2).map(([key, label]) => <TextField key={key} fieldKey={key} label={label} type="number" value={fields[key] ?? ''} onChange={setField} />)}
@@ -199,6 +218,7 @@ function ProjektPodrobnosti() {
           </div>
 
           <h3>Avtorji in sodelavci</h3>
+          <p className={styles.sectionHint}>Posameznik je lahko pri projektu izbran v več vlogah. Če ga ni na seznamu, ga najprej dodaj med avtorje.</p>
           <div className={styles.authorGrid}>
             {authorFields.map(([key, label]) => (
               <details className={styles.authorDropdown} key={key}>
@@ -214,8 +234,9 @@ function ProjektPodrobnosti() {
             ))}
           </div>
 
-          {canManage && <>
+          {canManageProjects && <>
             <h3>Uredniki na projektu</h3>
+            <p className={styles.sectionHint}>Izbrani uredniki bodo projekt videli na svojem seznamu in ga bodo lahko urejali.</p>
             <div className={styles.authorGrid}>
               <details className={styles.authorDropdown}>
                 <summary>Dodeljeni uredniki <span>{editorIds.length ? `(${editorIds.length})` : ''}</span></summary>
@@ -231,6 +252,7 @@ function ProjektPodrobnosti() {
           </>}
 
           <h3>Ostali podatki</h3>
+          <p className={styles.sectionHint}>Polja izpolnjuj sproti. Odstotek zgoraj se samodejno osvežuje in pokaže napredek projekta.</p>
           <div className={styles.fieldGrid}>
             {integerFields.slice(2).map(([key, label]) => <TextField key={key} fieldKey={key} label={label} type="number" value={fields[key] ?? ''} onChange={setField} />)}
             {decimalFields.map(([key, label]) => <TextField key={key} fieldKey={key} label={label} type="number" step="any" value={fields[key] ?? ''} onChange={setField} />)}
@@ -240,7 +262,7 @@ function ProjektPodrobnosti() {
 
           <div className={styles.actions}>
             <button className={styles.saveButton} disabled={saving} type="submit">{saving ? 'Shranjevanje …' : isNew ? 'Dodaj projekt' : 'Shrani spremembe'}</button>
-            {!isNew && <button className={styles.deleteButton} disabled={saving} onClick={handleDelete} type="button">Izbriši projekt</button>}
+            {!isNew && canManageProjects && <button className={styles.deleteButton} disabled={saving} onClick={handleDelete} type="button">Izbriši projekt</button>}
           </div>
         </form>
       </div>
@@ -252,13 +274,20 @@ function TextField({ fieldKey, label, value, onChange, type = 'text', step, mult
   fieldKey: string; label: string; value: string; onChange: (key: string, value: string) => void
   type?: string; step?: string; multiline?: boolean
 }) {
-  return <label className={styles.field}><span>{label}</span>{multiline
-    ? <textarea rows={4} value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)} />
-    : <input type={type} step={step} value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)} />}</label>
+  const help = fieldHelp[fieldKey]
+  const inputId = `project-${fieldKey}`
+  return <div className={styles.field}>
+    <div className={styles.labelRow}><label htmlFor={inputId}>{label}{fieldKey === 'naslov' && <span className={styles.required}> *</span>}</label>{help && <details className={styles.info}><summary aria-label={`Pomoč za polje ${label}`}>i</summary><span>{help}</span></details>}</div>
+    {multiline
+      ? <textarea id={inputId} placeholder={fieldPlaceholders[fieldKey]} rows={4} value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)} />
+      : <input id={inputId} min={type === 'number' ? '0' : undefined} placeholder={fieldPlaceholders[fieldKey]} required={fieldKey === 'naslov'} type={type} step={step} value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)} />}
+  </div>
 }
 
 function BooleanField({ fieldKey, label, value, onChange }: { fieldKey: string; label: string; value: string; onChange: (key: string, value: string) => void }) {
-  return <label className={styles.field}><span>{label}</span><select value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)}><option value="">Ni navedeno</option><option value="true">Da</option><option value="false">Ne</option></select></label>
+  const inputId = `project-${fieldKey}`
+  const help = fieldHelp[fieldKey]
+  return <div className={styles.field}><div className={styles.labelRow}><label htmlFor={inputId}>{label}</label>{help && <details className={styles.info}><summary aria-label={`Pomoč za polje ${label}`}>i</summary><span>{help}</span></details>}</div><select id={inputId} value={value ?? ''} onChange={(event) => onChange(fieldKey, event.target.value)}><option value="">Ni navedeno</option><option value="true">Da</option><option value="false">Ne</option></select></div>
 }
 
 export default ProjektPodrobnosti

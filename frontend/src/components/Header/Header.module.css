@@ -17,13 +17,13 @@
   gap: 0.5rem;
 }
 
-.title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-}
+.brand { display: flex; align-items: center; justify-self: center; gap: 0.65rem; white-space: nowrap; }
+.brand > span:last-child { display: grid; }
+.brand strong { font-size: 1rem; letter-spacing: -0.02em; }
+.brand small { color: #667085; font-size: 0.72rem; }
+.mark { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 0.55rem; background: #3157c8; color: white; font-weight: 800; }
+.account { display: flex; align-items: center; justify-self: end; gap: 0.65rem; min-width: 0; }
+.userName { max-width: 12rem; overflow: hidden; color: #667085; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
 
 .navButton,
 .userButton {
@@ -76,15 +76,17 @@
     flex-wrap: wrap;
   }
 
-  .title {
+  .brand {
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
-    font-size: 1.1rem;
   }
 
-  .userButton {
+  .account {
     grid-column: 2;
     grid-row: 1;
   }
+
+  .userName { display: none; }
+  .brand small { display: none; }
 }

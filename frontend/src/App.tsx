@@ -8,6 +8,8 @@ import Projekti from './pages/Projekti/Projekti'
 import ProjektPodrobnosti from './pages/Projekti/ProjektPodrobnosti'
 import Uredniki from './pages/Uredniki/Uredniki'
 import UrednikPodrobnosti from './pages/Uredniki/UrednikPodrobnosti'
+import Uporabniki from './pages/Uporabniki/Uporabniki'
+import Vloge from './pages/Vloge/Vloge'
 
 function PortalLayout() {
   return (
@@ -33,6 +35,8 @@ function App() {
           <Route path="/uredniki" element={<Uredniki />} />
           <Route path="/uredniki/nov" element={<UrednikPodrobnosti />} />
           <Route path="/uredniki/:id" element={<UrednikPodrobnosti />} />
+          <Route path="/uporabniki" element={<Uporabniki />} />
+          <Route path="/vloge" element={<Vloge />} />
           <Route path="/avtorji" element={<Avtorji />} />
           <Route path="/avtorji/nov" element={<AvtorPodrobnosti />} />
           <Route path="/avtorji/:id" element={<AvtorPodrobnosti />} />

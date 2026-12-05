@@ -1,5 +1,24 @@
 # Dokazila preverjanja
 
+## Agentna naloga – 5. 12. 2026
+
+- Nova migracija `20261205152000_dodaj_vloge_po_meri` se uspešno uporabi na
+  ločeni PostgreSQL bazi; skupno je uporabljenih vseh šest migracij.
+- Frontend in backend lint ter build so uspešni.
+- Backend: 38 API/enotskih in 7 PostgreSQL integracijskih testov je uspešnih.
+- Frontend: 17 testov je uspešnih. Skupaj: **62 testov**.
+- Pokritost vrstic je 56,32 % na backendu in 40,99 % na frontendu. Poročili
+  vključujeta vse izvorne datoteke.
+- `codex mcp list` prepozna projektni Playwright MCP. Prek MCP sta bila izvedena
+  prijava in pregled strani Projekti, Uporabniki, Vloge ter novega projekta.
+  Potrjeni so info-gumb, širina 320 px brez vodoravnega preliva in prazna konzola.
+- MCP je najprej odkril 404 za favicon; po dodatku `frontend/public/favicon.svg`
+  je bil pregled brez napak. Namenske slike so lokalni ignorirani artefakti.
+- `codex execpolicy check` potrdi, da projektno pravilo zavrne `git push --force`
+  in `git reset --hard`.
+
+Spodnji del dokumenta je zgodovinsko dokazilo prejšnje naloge z dne 19. 11. 2026.
+
 Datum: 19. 11. 2026. Ta datoteka ločuje dejansko izvedene preizkuse od nastavitev,
 ki še potrebujejo dostop do gostovanja.
 

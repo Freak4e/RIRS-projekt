@@ -14,9 +14,10 @@ function Projekti() {
   const [error, setError] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('naslov')
   const [ascending, setAscending] = useState(true)
-  const { canManage } = usePermissions()
+  const [query, setQuery] = useState('')
+  const { canManageProjects } = usePermissions()
 
-  const sortedProjects = [...projects].sort((first, second) => {
+  const sortedProjects = projects.filter((project) => (project.naslov ?? '').toLocaleLowerCase('sl').includes(query.trim().toLocaleLowerCase('sl'))).sort((first, second) => {
     if (sortBy === 'naslov') {
       const comparison = (first.naslov ?? '').localeCompare(second.naslov ?? '', 'sl', { sensitivity: 'base' })
       return ascending ? comparison : -comparison
@@ -47,10 +48,11 @@ function Projekti() {
   return (
     <section className={styles.page}>
       <div className={styles.heading}>
-        <h2>Projekti</h2>
-        {canManage && <Link className={styles.addButton} to="/projekti/nov">Dodaj projekt</Link>}
+        <div><p className={styles.eyebrow}>Knjižni program</p><h2>Projekti</h2><p>{canManageProjects ? 'Pregled vseh knjižnih projektov.' : 'Prikazani so projekti, ki so ti dodeljeni.'}</p></div>
+        {canManageProjects && <Link className={styles.addButton} to="/projekti/nov">Dodaj projekt</Link>}
       </div>
       <div className={styles.sortControls}>
+        <label className={styles.searchLabel} htmlFor="project-search">Išči <input id="project-search" placeholder="Naslov projekta" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <label htmlFor="project-sort">Razvrsti po</label>
         <select id="project-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value as SortBy)}>
           <option value="naslov">Naslovu</option>
@@ -64,16 +66,23 @@ function Projekti() {
       {loading && <p className={styles.message}>Nalaganje projektov …</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!loading && !error && projects.length === 0 && <p className={styles.message}>Seznam projektov je prazen.</p>}
-      {!loading && !error && projects.length > 0 && (
-        <div className={styles.grid}>
+      {!loading && !error && projects.length > 0 && sortedProjects.length === 0 && <p className={styles.message}>Noben projekt ne ustreza iskanju.</p>}
+      {!loading && !error && sortedProjects.length > 0 && (
+        <div className={styles.tableWrap}><table>
+          <caption className={styles.srOnly}>Knjižni projekti</caption>
+          <thead><tr><th>Naslov</th><th>Leto izdaje</th><th>Stanje</th><th>Izpolnjenost</th><th><span className={styles.srOnly}>Odpri</span></th></tr></thead>
+          <tbody>
           {sortedProjects.map((project) => (
-            <Link className={styles.card} key={project.id} to={`/projekti/${project.id}`}>
-              <span className={styles.cardTitle}>{project.naslov || 'Brez naslova'}</span>
-              {project.leto_izdaje !== null && project.leto_izdaje !== undefined && <span className={styles.year}>{project.leto_izdaje}</span>}
-              <ProjectCompletion value={project.izpolnjenost} position="card" />
-            </Link>
+            <tr key={project.id}>
+              <td data-label="Naslov"><Link className={styles.projectLink} to={`/projekti/${project.id}`}>{project.naslov || 'Brez naslova'}</Link></td>
+              <td data-label="Leto">{project.leto_izdaje ?? '—'}</td>
+              <td data-label="Stanje"><span className={styles.status}>{project.izpolnjenost === 0 ? 'Prazen' : project.izpolnjenost === 100 ? 'Izpolnjen' : 'V delu'}</span></td>
+              <td data-label="Izpolnjenost"><ProjectCompletion value={project.izpolnjenost} position="table" /></td>
+              <td className={styles.openCell}><Link aria-label={`Odpri projekt ${project.naslov || 'Brez naslova'}`} className={styles.openLink} to={`/projekti/${project.id}`}>Odpri →</Link></td>
+            </tr>
           ))}
-        </div>
+          </tbody>
+        </table></div>
       )}
     </section>
   )

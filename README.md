@@ -12,10 +12,11 @@ poteče **19. 12. 2026**, zato je za poznejšo uporabo treba urediti nadaljnje g
 
 ## Funkcionalnosti
 
-Prijava in odjava s piškotkom HttpOnly, upravljanje avtorjev, urednikov in knjižnih
-projektov, dodeljevanje urednikov, razvrščanje in prikaz izpolnjenosti. Uredniki
-vidijo svoje projekte, administrator in glavni urednik vse. Podroben pregled
-petih zgodb in omejitev je v [07-pregled-projekta.md](docs/07-pregled-projekta.md).
+Prijava in odjava s piškotkom HttpOnly, upravljanje avtorjev, uporabnikov, vlog in
+knjižnih projektov, dodeljevanje urednikov, razvrščanje ter prikaz izpolnjenosti.
+Prilagojene vloge podpirajo dovoljenja, prepovedi in prednost. Uredniki vidijo
+svoje projekte, administrator in glavni urednik pa vse. Podroben pregled je v
+[07-pregled-projekta.md](docs/07-pregled-projekta.md).
 
 ## Lokalni zagon (Windows / PowerShell)
 
@@ -77,10 +78,33 @@ docker build -f Dockerfile.runtime -t rirs-projekt:local .
 ```
 
 Poročili: `frontend/coverage/index.html`, `backend/coverage/index.html`.
-Osnovni testi tečejo brez baze; šest dodatnih integracijskih testov zahteva ločeno
+Osnovni testi tečejo brez baze; sedem dodatnih integracijskih testov zahteva ločeno
 `TEST_DATABASE_URL`. Navodila so v [dokumentaciji CI/CD](docs/08-ci-cd-in-namestitev.md).
-V CI teče vseh **49 testov**. Skript `npm start` v backendu zažene zgrajen API;
+V CI teče vseh **62 testov**. Skript `npm start` v backendu zažene zgrajen API;
 Docker slika vsebuje tudi zgrajeni frontend in opravi migracije pred zagonom.
+
+## Agentno programiranje
+
+Izbrano orodje je **Codex CLI (GPT-5)**. Po namestitvi Codexa odpri koren
+repozitorija, ga označi kot zaupanja vrednega in zaženi:
+
+```powershell
+codex
+```
+
+Ob prvem zagonu z ukazom `/hooks` preglej in potrdi projektna hooka. Povezavo z
+MCP preveri z `codex mcp list`; prikazan mora biti omogočen strežnik `playwright`.
+
+- `AGENTS.md`: ukazi, arhitektura, konvencije in varnostne meje.
+- `.agents/skills/`: postopka za API endpoint in React obrazec/stran.
+- `.codex/config.toml`: projektna varnostna politika in Playwright MCP brez gesel.
+- `.codex/hooks.json`: varnostni pregled ukazov in samodejni lint po urejanju kode.
+- `.codex/rules/`: blokada prisilnega pusha, hard reseta in nevarnega brisanja.
+- `docs/specs/001-dokoncan-mvp/`: specifikacija, načrt in izvedbene naloge.
+- `docs/10-agentno-programiranje.md`: potek uporabe agenta, MCP dokazilo in vsebina PR-opisa.
+
+Codex naj pred spremembo obsega prebere uporabniške zgodbe, pred arhitekturno
+spremembo pa ustrezni ADR. Pred oddajo vedno izvede vse ukaze iz `AGENTS.md`.
 
 ## GitHub Actions
 

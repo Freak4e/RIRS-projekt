@@ -5,8 +5,16 @@
 .panelHeading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
 .panelHeading h2 { margin: 0; }
 .panel h3 { margin: 1.8rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #e8ebf2; font-size: 1.1rem; }
+.sectionHint { max-width: 760px; margin: -0.5rem 0 1rem; color: #667085; font-size: 0.9rem; line-height: 1.5; }
 .fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
 .field { display: grid; align-content: start; gap: 0.45rem; margin-bottom: 1rem; color: #344054; font-weight: 600; }
+.labelRow { display: flex; min-height: 1.5rem; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.required { color: #b42318; }
+.info { position: relative; flex: 0 0 auto; }
+.info summary { display: grid; width: 1.35rem; height: 1.35rem; place-items: center; border: 1px solid #9aabe0; border-radius: 50%; color: #3157c8; background: #f5f7ff; cursor: help; font-size: 0.78rem; font-weight: 800; list-style: none; }
+.info summary::-webkit-details-marker { display: none; }
+.info summary:focus { outline: 3px solid rgb(49 87 200 / 18%); }
+.info > span { position: absolute; z-index: 4; top: 1.7rem; right: 0; width: min(260px, 70vw); padding: 0.7rem 0.8rem; border-radius: 0.5rem; background: #172033; color: white; box-shadow: 0 8px 20px rgb(23 32 51 / 22%); font-size: 0.8rem; font-weight: 400; line-height: 1.4; }
 .field input, .field select, .field textarea { width: 100%; min-width: 0; border: 1px solid #cbd3e1; border-radius: 0.5rem; padding: 0.7rem 0.8rem; background: white; color: #172033; font: inherit; font-weight: 400; }
 .field textarea { resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 3px solid rgb(49 87 200 / 18%); border-color: #3157c8; }

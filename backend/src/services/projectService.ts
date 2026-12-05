@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client'
 import { prisma } from '../prisma'
+import { getAuthorization } from './permissionService'
 
 export const projectListSelect = {
   id: true,
@@ -112,14 +113,18 @@ function projectCreateData(data: ProjectData): Prisma.KnjigaCreateInput {
 }
 
 async function getProjectAccess(userId: number) {
-  const user = await prisma.uporabnik.findUnique({ where: { id: userId }, select: { vloge: true } })
-  if (!user) return null
-  const canSeeAll = user.vloge.includes('GLAVNI_UREDNIK') || user.vloge.includes('ADMIN')
-  return { canSeeAll }
+  const authorization = await getAuthorization(userId)
+  if (!authorization) return null
+  return {
+    canSeeAll: authorization.permissions.includes('PROJEKTI_VSI') || authorization.permissions.includes('PROJEKTI_UPRAVLJANJE'),
+    canSeeAssigned: authorization.permissions.includes('PROJEKTI_DODELJENI'),
+    canEdit: authorization.permissions.includes('PROJEKTI_UREJANJE') || authorization.permissions.includes('PROJEKTI_UPRAVLJANJE'),
+    canManage: authorization.permissions.includes('PROJEKTI_UPRAVLJANJE'),
+  }
 }
 
 export async function canManageProjectAssignments(userId: number) {
-  return (await getProjectAccess(userId))?.canSeeAll ?? false
+  return (await getProjectAccess(userId))?.canManage ?? false
 }
 
 export async function areEditorIdsValid(ids: number[]) {
@@ -135,7 +140,9 @@ export async function getProjects(userId: number) {
   const access = await getProjectAccess(userId)
   if (!access) return []
   const projects = await prisma.knjiga.findMany({
-    ...(access.canSeeAll ? {} : { where: { uredniki_na_projektu: { some: { id: userId } } } }),
+    ...(access.canSeeAll ? {} : access.canSeeAssigned
+      ? { where: { uredniki_na_projektu: { some: { id: userId } } } }
+      : { where: { id: -1 } }),
     select: completionSelect,
     orderBy: [{ naslov: 'asc' }, { id: 'asc' }],
   })
@@ -153,7 +160,9 @@ export async function getProjectById(userId: number, id: number) {
   const project = await prisma.knjiga.findFirst({
     where: {
       id,
-      ...(access.canSeeAll ? {} : { uredniki_na_projektu: { some: { id: userId } } }),
+      ...(access.canSeeAll ? {} : access.canSeeAssigned
+        ? { uredniki_na_projektu: { some: { id: userId } } }
+        : { id: -1 }),
     },
     select: completionSelect,
   })
@@ -166,7 +175,7 @@ export function createProject(data: ProjectData) {
 
 export async function updateProject(id: number, userId: number, data: ProjectData) {
   const access = await getProjectAccess(userId)
-  if (!access || !(await getProjectById(userId, id))) return null
+  if (!access?.canEdit || !(await getProjectById(userId, id))) return null
   const editorAssignment = data.editorIds === undefined
     ? {}
     : { uredniki_na_projektu: { set: data.editorIds.map((editorId) => ({ id: editorId })) } }

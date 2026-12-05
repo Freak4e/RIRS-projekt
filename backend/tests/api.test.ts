@@ -3,9 +3,10 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 
 vi.mock('../src/prisma', () => ({ prisma: {
-  uporabnik: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  uporabnik: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   avtor: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-  knjiga: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  knjiga: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() },
+  vlogaPoMeri: { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   $queryRaw: vi.fn(),
 } }))
 
@@ -13,6 +14,7 @@ import { app } from '../src/app'
 import { prisma } from '../src/prisma'
 import { createAuthToken } from '../src/auth/jwt'
 import { calculateProjectCompletion, getProjects, getProjectById } from '../src/services/projectService'
+import { effectivePermissions } from '../src/services/permissionService'
 
 const cookie = (id = 1) => `auth_token=${createAuthToken(id)}`
 const user = { id: 1, email: 'admin@example.com', ime: null, priimek: null, vloge: ['ADMIN'], gesloHash: null }
@@ -24,7 +26,7 @@ beforeEach(() => {
 })
 
 describe('API authentication and validation', () => {
-  it.each(['/api/projekti', '/api/avtorji', '/api/users', '/api/uredniki', '/api/auth/me'])(
+  it.each(['/api/projekti', '/api/avtorji', '/api/users', '/api/uredniki', '/api/vloge', '/api/auth/me'])(
     'rejects anonymous reads of %s', async (path) => {
       expect((await request(app).get(path)).status).toBe(401)
       expect(prisma.uporabnik.findUnique).not.toHaveBeenCalled()
@@ -76,6 +78,60 @@ describe('API authentication and validation', () => {
     expect((await request(app).post('/api/projekti').set('Cookie', cookie()).send({ naslov: 'Knjiga' })).status).toBe(403)
     expect(prisma.knjiga.create).not.toHaveBeenCalled()
   })
+  it('blocks editors from deleting assigned projects', async () => {
+    vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['UREDNIK'] } as never)
+    expect((await request(app).delete('/api/projekti/1').set('Cookie', cookie())).status).toBe(403)
+    expect(prisma.knjiga.delete).not.toHaveBeenCalled()
+  })
+  it('lets the main editor list users', async () => {
+    vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['GLAVNI_UREDNIK'] } as never)
+    vi.mocked(prisma.uporabnik.findMany).mockResolvedValue([])
+    expect((await request(app).get('/api/users').set('Cookie', cookie())).status).toBe(200)
+  })
+  it('prevents the main editor from assigning an administrator role', async () => {
+    const mainEditor = { ...user, vloge: ['GLAVNI_UREDNIK'] }
+    const editor = { ...user, id: 2, email: 'editor@example.com', vloge: ['UREDNIK'] }
+    vi.mocked(prisma.uporabnik.findUnique)
+      .mockResolvedValueOnce(mainEditor as never)
+      .mockResolvedValueOnce(mainEditor as never)
+      .mockResolvedValueOnce(editor as never)
+    const result = await request(app).patch('/api/users/2').set('Cookie', cookie()).send({ vloge: ['ADMIN'] })
+    expect(result.status).toBe(403)
+    expect(prisma.uporabnik.update).not.toHaveBeenCalled()
+  })
+  it('lets an administrator assign multiple roles', async () => {
+    const target = { ...user, id: 2, email: 'user@example.com', vloge: ['UPORABNIK'] }
+    vi.mocked(prisma.uporabnik.findUnique)
+      .mockResolvedValueOnce(user as never)
+      .mockResolvedValueOnce(user as never)
+      .mockResolvedValueOnce(target as never)
+    vi.mocked(prisma.uporabnik.update).mockResolvedValue({ ...target, vloge: ['UREDNIK', 'TEHNIK'] } as never)
+    const result = await request(app).patch('/api/users/2').set('Cookie', cookie()).send({ vloge: ['UREDNIK', 'TEHNIK'] })
+    expect(result.status).toBe(200)
+    expect(prisma.uporabnik.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 2 }, data: { vloge: ['UREDNIK', 'TEHNIK'] },
+    }))
+  })
+  it('prevents an administrator from deleting their current account', async () => {
+    expect((await request(app).delete('/api/users/1').set('Cookie', cookie())).status).toBe(400)
+    expect(prisma.uporabnik.delete).not.toHaveBeenCalled()
+  })
+  it('creates a validated custom role', async () => {
+    const role = { id: 1, naziv: 'Lektor', opis: null, prednost: 100, pravice: ['PROJEKTI_DODELJENI'], prepovedi: [], _count: { uporabniki: 0 } }
+    vi.mocked(prisma.vlogaPoMeri.create).mockResolvedValue(role as never)
+    const result = await request(app).post('/api/vloge').set('Cookie', cookie()).send({
+      naziv: 'Lektor', opis: null, prednost: 100, pravice: ['PROJEKTI_DODELJENI'], prepovedi: [],
+    })
+    expect(result.status).toBe(201)
+    expect(result.body.naziv).toBe('Lektor')
+  })
+  it('rejects a custom role that both allows and denies the same permission', async () => {
+    const result = await request(app).post('/api/vloge').set('Cookie', cookie()).send({
+      naziv: 'Napačna', opis: null, prednost: 100, pravice: ['PROJEKTI_VSI'], prepovedi: ['PROJEKTI_VSI'],
+    })
+    expect(result.status).toBe(400)
+    expect(prisma.vlogaPoMeri.create).not.toHaveBeenCalled()
+  })
   it('validates project numeric fields', async () => {
     expect((await request(app).post('/api/projekti').set('Cookie', cookie()).send({ leto_izdaje: 'wrong' })).status).toBe(400)
   })
@@ -102,6 +158,18 @@ describe('API authentication and validation', () => {
 })
 
 describe('project business logic', () => {
+  it('applies higher-priority custom role restrictions last', () => {
+    const result = effectivePermissions({
+      vloge: ['UREDNIK'],
+      vloge_po_meri: [
+        { prednost: 100, pravice: ['PROJEKTI_VSI'], prepovedi: [] },
+        { prednost: 200, pravice: [], prepovedi: ['PROJEKTI_VSI', 'PROJEKTI_UREJANJE'] },
+      ],
+    })
+    expect(result).toContain('PROJEKTI_DODELJENI')
+    expect(result).not.toContain('PROJEKTI_VSI')
+    expect(result).not.toContain('PROJEKTI_UREJANJE')
+  })
   it('reports zero for an empty project', () => {
     expect(calculateProjectCompletion({})).toBe(0)
   })

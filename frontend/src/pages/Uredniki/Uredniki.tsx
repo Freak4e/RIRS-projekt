@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { usePermissions } from '../../hooks/usePermissions'
 import styles from './Uredniki.module.css'
 
-type Editor = { id: number; ime: string | null; priimek: string | null }
+type Editor = { id: number; ime: string | null; priimek: string | null; email: string }
 
 function Uredniki() {
   const [editors, setEditors] = useState<Editor[]>([])
@@ -30,20 +30,19 @@ function Uredniki() {
   return (
     <section className={styles.page}>
       <div className={styles.heading}>
-        <h2>Uredniki</h2>
+        <div><p className={styles.eyebrow}>Ekipa</p><h2>Uredniki</h2><p>Imenik urednikov, ki jih lahko dodeliš knjižnim projektom.</p></div>
         {canManage && <Link className={styles.addButton} to="/uredniki/nov">Dodaj urednika</Link>}
       </div>
       {loading && <p className={styles.message}>Nalaganje urednikov …</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!loading && !error && editors.length === 0 && <p className={styles.message}>Seznam urednikov je prazen.</p>}
       {!loading && !error && editors.length > 0 && (
-        <div className={styles.grid}>
+        <div className={styles.tableWrap}><table>
+          <thead><tr><th>Priimek</th><th>Ime</th><th>E-pošta</th><th><span className={styles.srOnly}>Odpri</span></th></tr></thead><tbody>
           {editors.map((editor) => (
-            <Link className={styles.card} key={editor.id} to={`/uredniki/${editor.id}`}>
-              <span>{[editor.ime, editor.priimek].filter(Boolean).join(' ') || 'Neimenovan urednik'}</span>
-            </Link>
+            <tr key={editor.id}><td data-label="Priimek">{editor.priimek || '—'}</td><td data-label="Ime">{editor.ime || '—'}</td><td data-label="E-pošta">{editor.email}</td><td><Link className={styles.openLink} to={`/uredniki/${editor.id}`}>Odpri →</Link></td></tr>
           ))}
-        </div>
+          </tbody></table></div>
       )}
     </section>
   )

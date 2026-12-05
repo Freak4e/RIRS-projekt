@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { Prisma } from '../generated/prisma/client'
 import { requireAuth } from '../middleware/requireAuth'
-import { requireRoles } from '../middleware/requireRoles'
+import { requirePermission } from '../middleware/requirePermission'
+import { hasPermission } from '../services/permissionService'
 import {
   areEditorIdsValid,
   canManageProjectAssignments,
@@ -113,7 +114,7 @@ projectRouter.get('/', requireAuth, async (req, res) => {
   catch (error) { handleError(error, res, 'pridobivanju') }
 })
 
-projectRouter.post('/', requireAuth, requireRoles('GLAVNI_UREDNIK', 'ADMIN'), async (req, res) => {
+projectRouter.post('/', requireAuth, requirePermission('PROJEKTI_UPRAVLJANJE'), async (req, res) => {
   const data = parseProjectData(req.body)
   if (!data) {
     res.status(400).json({ error: 'Podatki projekta niso veljavni.' })
@@ -154,6 +155,10 @@ projectRouter.patch('/:id', requireAuth, async (req, res) => {
     res.status(400).json({ error: 'Podatki projekta niso veljavni.' })
     return
   }
+  if (!(await hasPermission(req.authUserId!, 'PROJEKTI_UREJANJE')) && !(await hasPermission(req.authUserId!, 'PROJEKTI_UPRAVLJANJE'))) {
+    res.status(403).json({ error: 'Za urejanje projekta nimaš ustreznih pravic.' })
+    return
+  }
   if (data.editorIds !== undefined) {
     if (!(await canManageProjectAssignments(req.authUserId!))) {
       res.status(403).json({ error: 'Samo glavni urednik ali administrator lahko dodeli urednike projektu.' })
@@ -175,7 +180,7 @@ projectRouter.patch('/:id', requireAuth, async (req, res) => {
   catch (error) { handleError(error, res, 'posodabljanju') }
 })
 
-projectRouter.delete('/:id', requireAuth, async (req, res) => {
+projectRouter.delete('/:id', requireAuth, requirePermission('PROJEKTI_UPRAVLJANJE'), async (req, res) => {
   const id = parseId(req.params.id)
   if (id === null) {
     res.status(400).json({ error: 'ID mora biti pozitivno celo število.' })

@@ -10,7 +10,7 @@ function Avtorji() {
   const [authors, setAuthors] = useState<Author[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const { canManage } = usePermissions()
+  const { canManageAuthors } = usePermissions()
 
   useEffect(() => {
     let active = true
@@ -30,8 +30,8 @@ function Avtorji() {
   return (
     <section className={styles.page}>
       <div className={styles.heading}>
-        <h2>Avtorji</h2>
-        {canManage && <Link className={styles.addButton} to="/avtorji/nov">Dodaj avtorja</Link>}
+        <div><p className={styles.eyebrow}>Sodelavci</p><h2>Avtorji</h2><p>Imenik avtorjev, prevajalcev, lektorjev in drugih sodelavcev.</p></div>
+        {canManageAuthors && <Link className={styles.addButton} to="/avtorji/nov">Dodaj avtorja</Link>}
       </div>
 
       {loading && <p className={styles.message}>Nalaganje avtorjev …</p>}
@@ -39,13 +39,12 @@ function Avtorji() {
       {!loading && !error && authors.length === 0 && <p className={styles.message}>Seznam avtorjev je prazen.</p>}
 
       {!loading && !error && authors.length > 0 && (
-        <div className={styles.grid}>
+        <div className={styles.tableWrap}><table>
+          <thead><tr><th>Priimek</th><th>Ime</th><th><span className={styles.srOnly}>Odpri</span></th></tr></thead><tbody>
           {authors.map((author) => (
-            <Link className={styles.card} key={author.id} to={`/avtorji/${author.id}`}>
-              <span>{[author.ime, author.priimek].filter(Boolean).join(' ') || 'Neimenovan avtor'}</span>
-            </Link>
+            <tr key={author.id}><td data-label="Priimek">{author.priimek || '—'}</td><td data-label="Ime">{author.ime || '—'}</td><td><Link className={styles.openLink} to={`/avtorji/${author.id}`}>Odpri →</Link></td></tr>
           ))}
-        </div>
+          </tbody></table></div>
       )}
     </section>
   )

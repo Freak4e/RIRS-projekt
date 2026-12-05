@@ -1,6 +1,7 @@
 import { apiFetch } from '../../api'
 import styles from './Header.module.css'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { usePermissions } from '../../hooks/usePermissions'
 
 const sections = [
   { label: 'Projekti', to: '/projekti' },
@@ -10,6 +11,7 @@ const sections = [
 
 function Header() {
   const navigate = useNavigate()
+  const { canManage, canManageUsers, user } = usePermissions()
 
   async function handleLogout() {
     try {
@@ -26,7 +28,7 @@ function Header() {
   return (
     <header className={styles.header}>
       <nav className={styles.navigation}>
-        {sections.map(({ label, to }) => (
+        {[...sections, ...(canManageUsers ? [{ label: 'Uporabniki', to: '/uporabniki' }] : []), ...(canManage ? [{ label: 'Vloge', to: '/vloge' }] : [])].map(({ label, to }) => (
           <NavLink
             className={({ isActive }) =>
               `${styles.navButton}${isActive ? ` ${styles.active}` : ''}`
@@ -39,11 +41,15 @@ function Header() {
         ))}
       </nav>
 
-      <h1 className={styles.title}>Uredniški portal</h1>
+      <div className={styles.brand}>
+        <span className={styles.mark} aria-hidden="true">M</span>
+        <span><strong>MohorjevaManager</strong><small>Uredniški portal</small></span>
+      </div>
 
-      <button className={styles.userButton!} onClick={handleLogout} type="button">
-        Odjava
-      </button>
+      <div className={styles.account}>
+        {user && <span className={styles.userName}>{[user.ime, user.priimek].filter(Boolean).join(' ') || user.email}</span>}
+        <button className={styles.userButton!} onClick={handleLogout} type="button">Odjava</button>
+      </div>
     </header>
   )
 }
