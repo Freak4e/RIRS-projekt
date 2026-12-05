@@ -150,9 +150,12 @@ vite.config.ts.timestamp-*
 
 # Agents
 *.agents/
+!.agents/
+!.agents/**
 *.claude/
 *.windsurf/
 # Generated Prisma client and deployment staging
 backend/src/generated/
 release/
 *.tar.gz
+.playwright-mcp/

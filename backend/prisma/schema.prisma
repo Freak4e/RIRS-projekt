@@ -22,8 +22,21 @@ model Uporabnik {
   priimek   String?
   gesloHash String?
   vloge     Vloga[] @default([UPORABNIK])
+  vloge_po_meri VlogaPoMeri[]
 
   projekti_ki_jim_je_dodeljen Knjiga[] @relation("UrednikiNaProjektu")
+}
+
+model VlogaPoMeri {
+  id         Int          @id @default(autoincrement())
+  naziv      String       @unique
+  opis       String?
+  prednost   Int          @default(0)
+  pravice    String[]     @default([])
+  prepovedi  String[]     @default([])
+  uporabniki Uporabnik[]
+
+  @@map("vloga_po_meri")
 }
 
 

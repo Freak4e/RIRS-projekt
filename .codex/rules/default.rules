@@ -1,0 +1,27 @@
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f"]],
+    decision = "forbidden",
+    justification = "Prisilni push lahko prepiše zgodovino; uporabi običajen git push.",
+    match = ["git push --force", "git push -f"],
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "Hard reset lahko zavrže uporabnikove spremembe; uporabi nedestruktiven postopek.",
+    match = ["git reset --hard", "git reset --hard HEAD~1"],
+)
+
+prefix_rule(
+    pattern = ["rm", "-rf"],
+    decision = "forbidden",
+    justification = "Rekurzivno prisilno brisanje ni dovoljeno; izberi natančen in obnovljiv postopek.",
+    match = ["rm -rf dist", "rm -rf /"],
+)
+
+prefix_rule(
+    pattern = ["Remove-Item", "-Recurse", "-Force"],
+    decision = "forbidden",
+    justification = "Rekurzivno prisilno brisanje ni dovoljeno; izberi natančen in obnovljiv postopek.",
+    match = ["Remove-Item -Recurse -Force dist"],
+)

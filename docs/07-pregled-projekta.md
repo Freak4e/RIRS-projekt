@@ -56,3 +56,24 @@ Integracija preveri pravo prijavo, piškotek, filtriranje dodelitev, zavrnitev
 nepooblaščenega dostopa, shranjevanje sprememb ter ustvarjanje/brisanje projekta.
 Poročili pokritosti vključujeta tudi nepokrite izvorne datoteke; uspešni testi
 ne pomenijo popolne pokritosti aplikacije.
+
+## Stanje po dokončanju MVP (5. 12. 2026)
+
+Agentna naloga je odpravila zgoraj zapisane vrzeli, zgodovinski pregled ob
+prevzemu pa ostaja nespremenjen zaradi sledljivosti. Seznami projektov, avtorjev
+in urednikov so zdaj semantične, odzivne tabele. Projektni obrazec ima smiselne
+sklope, primere vnosa in dostopne gumbe `i` z razlago manj znanih polj.
+
+Administracija uporabnikov podpira ustvarjanje računov, več sistemskih in
+prilagojenih vlog ter varno brisanje. Glavni urednik ne more podeliti vodstvene
+vloge, administrator pa ne more izbrisati trenutno prijavljenega računa.
+Prilagojene vloge imajo dovoljenja, prepovedi in številčno prednost; odločitev
+višje prednostne vloge prepiše nižjo. Dovoljenja se preverjajo v backendu in
+dejansko vplivajo na vidnost ter urejanje projektov.
+
+Brisanje in dodeljevanje projektov sta omejena na uporabnike z dovoljenjem za
+upravljanje. Urednik še vedno vidi le dodeljene projekte. Funkcionalnosti, ki v
+izvornem obsegu niso označene MVP (dovoljenja po posameznih stolpcih, interni
+seznami, zgodovina, statistika, ročno potrjevanje polj in izvozi), ostajajo izven
+obsega. Trenutni nabor vsebuje 38 backend API/enotskih, 7 PostgreSQL
+integracijskih in 17 frontend testov, skupaj **62**.

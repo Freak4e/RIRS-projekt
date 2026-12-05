@@ -29,7 +29,7 @@ function AvtorPodrobnosti() {
   const [loading, setLoading] = useState(!isNew)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const { canManage, loading: permissionsLoading } = usePermissions()
+  const { canManageAuthors, loading: permissionsLoading } = usePermissions()
 
   useEffect(() => {
     if (isNew) {
@@ -97,7 +97,7 @@ function AvtorPodrobnosti() {
   }
 
   if (loading) return <p className={styles.message}>Nalaganje podatkov …</p>
-  if (isNew && (permissionsLoading || !canManage)) return <p className={styles.message}>{permissionsLoading ? 'Preverjanje pravic …' : 'Za dodajanje avtorjev nimaš ustreznih pravic.'}</p>
+  if (isNew && (permissionsLoading || !canManageAuthors)) return <p className={styles.message}>{permissionsLoading ? 'Preverjanje pravic …' : 'Za dodajanje avtorjev nimaš ustreznih pravic.'}</p>
 
   return (
     <section className={styles.page}>
@@ -108,15 +108,15 @@ function AvtorPodrobnosti() {
         <form onSubmit={handleSubmit}>
           <label className={styles.field}>
             <span>Priimek</span>
-            <input autoComplete="family-name" value={form.priimek ?? ''} onChange={(event) => setField('priimek', event.target.value)} />
+            <input autoComplete="family-name" disabled={!canManageAuthors} value={form.priimek ?? ''} onChange={(event) => setField('priimek', event.target.value)} />
           </label>
           <label className={styles.field}>
             <span>Ime</span>
-            <input autoComplete="given-name" value={form.ime ?? ''} onChange={(event) => setField('ime', event.target.value)} />
+            <input autoComplete="given-name" disabled={!canManageAuthors} value={form.ime ?? ''} onChange={(event) => setField('ime', event.target.value)} />
           </label>
           <label className={styles.field}>
             <span>Spol</span>
-            <select value={form.spol ?? ''} onChange={(event) => setField('spol', (event.target.value || null) as AuthorForm['spol'])}>
+            <select disabled={!canManageAuthors} value={form.spol ?? ''} onChange={(event) => setField('spol', (event.target.value || null) as AuthorForm['spol'])}>
               <option value="">Ni navedeno</option>
               <option value="moski">Moški</option>
               <option value="zenska">Ženska</option>
@@ -124,12 +124,12 @@ function AvtorPodrobnosti() {
           </label>
           <label className={styles.field}>
             <span>Opis</span>
-            <textarea rows={6} value={form.opis ?? ''} onChange={(event) => setField('opis', event.target.value)} />
+            <textarea disabled={!canManageAuthors} rows={6} value={form.opis ?? ''} onChange={(event) => setField('opis', event.target.value)} />
           </label>
-          <div className={styles.actions}>
+          {canManageAuthors && <div className={styles.actions}>
             <button className={styles.saveButton} disabled={saving} type="submit">{saving ? 'Shranjevanje …' : isNew ? 'Dodaj avtorja' : 'Shrani spremembe'}</button>
             {!isNew && <button className={styles.deleteButton} disabled={saving} onClick={handleDelete} type="button">Izbriši avtorja</button>}
-          </div>
+          </div>}
         </form>
       </div>
     </section>

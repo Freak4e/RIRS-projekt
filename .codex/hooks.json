@@ -1,0 +1,23 @@
+{
+  "description": "Project safety checks and source linting for Codex.",
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Bash|apply_patch|Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .codex/hooks/pre-tool-safety.ps1",
+        "timeout": 10,
+        "statusMessage": "Preverjanje varnosti ukaza"
+      }]
+    }],
+    "PostToolUse": [{
+      "matcher": "apply_patch|Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .codex/hooks/lint-changed.ps1",
+        "timeout": 120,
+        "statusMessage": "Lint spremenjene izvorne kode"
+      }]
+    }]
+  }
+}

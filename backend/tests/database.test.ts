@@ -14,6 +14,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL integration', () => 
   let assignedId: number
   let otherId: number
   const projectIds: number[] = []
+  const customRoleIds: number[] = []
 
   beforeAll(async () => {
     if (process.env.DATABASE_URL !== process.env.TEST_DATABASE_URL) throw new Error('DATABASE_URL must match TEST_DATABASE_URL')
@@ -33,6 +34,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL integration', () => 
 
   afterAll(async () => {
     await prisma.knjiga.deleteMany({ where: { id: { in: projectIds } } })
+    await prisma.vlogaPoMeri.deleteMany({ where: { id: { in: customRoleIds } } })
     await prisma.uporabnik.deleteMany({ where: { email: { in: [`admin-${suffix}@example.com`, `editor-${suffix}@example.com`] } } })
     await prisma.$disconnect()
   })
@@ -72,6 +74,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL integration', () => 
     const saved = await prisma.knjiga.findUnique({ where: { id: assignedId } })
     expect(saved?.naslov).toBe('Posodobljena knjiga')
     expect(saved?.leto_izdaje).toBe(2026)
+  })
+
+  it('applies a persisted custom-role restriction to project editing', async () => {
+    const createdRole = await request(app).post('/api/vloge').set('Cookie', auth(adminId)).send({
+      naziv: `Brez urejanja ${suffix}`,
+      opis: 'Integracijski preizkus',
+      prednost: 500,
+      pravice: ['PROJEKTI_DODELJENI'],
+      prepovedi: ['PROJEKTI_UREJANJE'],
+    })
+    expect(createdRole.status).toBe(201)
+    customRoleIds.push(createdRole.body.id)
+
+    const assigned = await request(app).patch(`/api/users/${editorId}`).set('Cookie', auth(adminId)).send({
+      vloge: ['UREDNIK'], vlogePoMeri: [createdRole.body.id],
+    })
+    expect(assigned.status).toBe(200)
+    const denied = await request(app).patch(`/api/projekti/${assignedId}`).set('Cookie', auth(editorId)).send({ naslov: 'Ne sme se shraniti' })
+    expect(denied.status).toBe(403)
+
+    await request(app).patch(`/api/users/${editorId}`).set('Cookie', auth(adminId)).send({ vloge: ['UREDNIK'], vlogePoMeri: [] })
   })
 
   it('allows the administrator to create and delete a project', async () => {

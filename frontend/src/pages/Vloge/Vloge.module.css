@@ -1,0 +1,32 @@
+.page { width: min(1050px, calc(100% - 3rem)); margin: 2.5rem auto; }
+.heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.heading h2 { margin: 0.1rem 0 0.3rem; font-size: 1.8rem; }
+.heading p { max-width: 700px; margin: 0; color: #667085; }
+.eyebrow { color: #3157c8 !important; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+.primaryButton, .actions button { border: 0; border-radius: 0.55rem; padding: 0.68rem 0.9rem; background: #3157c8; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+.primaryButton:disabled, .actions button:disabled { cursor: not-allowed; opacity: 0.55; }
+.explanation { margin-bottom: 1.25rem; padding: 0.85rem 1rem; border-left: 4px solid #6f82df; border-radius: 0.4rem; background: #eef2ff; color: #394567; font-size: 0.9rem; }
+.explanation strong { margin-right: 0.35rem; }
+.roleList { display: grid; gap: 1rem; }
+.card { padding: 1.25rem; border: 1px solid #dfe5f0; border-radius: 0.85rem; background: white; box-shadow: 0 3px 14px rgb(28 42 74 / 5%); }
+.cardHeading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.cardHeading > div { display: grid; flex: 1; gap: 0.3rem; }
+.cardHeading > div input { font-size: 1.15rem; font-weight: 750; }
+.cardHeading label { display: grid; gap: 0.3rem; color: #667085; font-size: 0.8rem; }
+.cardHeading label input { width: 7rem; }
+.roleKind { color: #667085; font-size: 0.75rem; font-weight: 650; text-transform: uppercase; }
+.card input, .card textarea, .card select { min-width: 0; border: 1px solid #cbd3e1; border-radius: 0.5rem; padding: 0.6rem 0.7rem; background: white; color: #172033; font: inherit; }
+.description { display: grid; gap: 0.35rem; margin-top: 0.9rem; color: #475467; font-size: 0.85rem; font-weight: 650; }
+.description textarea { resize: vertical; font-weight: 400; }
+.permissionGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1rem; }
+.permissionGrid label { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.65rem; border: 1px solid #e8ecf3; border-radius: 0.55rem; color: #344054; font-size: 0.88rem; }
+.permissionGrid select { flex: 0 0 8.5rem; padding: 0.45rem; }
+.actions { display: flex; gap: 0.55rem; margin-top: 1rem; }
+.actions .dangerButton { background: #b42318; }
+.actions .secondaryButton { background: #e8ecf3; color: #344054; }
+.message, .empty { color: #667085; }
+.empty { padding: 2rem; border: 1px dashed #b9c3d5; border-radius: 0.75rem; text-align: center; }
+.error, .notice { padding: 0.75rem 0.9rem; border-radius: 0.55rem; }
+.error { background: #fff1f0; color: #b42318; }
+.notice { background: #ecfdf3; color: #067647; }
+@media (max-width: 700px) { .page { width: calc(100% - 2rem); margin: 1.5rem auto; } .heading, .cardHeading { align-items: stretch; flex-direction: column; } .permissionGrid { grid-template-columns: 1fr; } .permissionGrid label { align-items: stretch; flex-direction: column; } .permissionGrid select { flex-basis: auto; } }
