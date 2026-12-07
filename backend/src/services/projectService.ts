@@ -97,6 +97,71 @@ export type ProjectData = {
   editorIds?: number[]
 }
 
+export type ProjectStatisticsFilters = {
+  letoOd?: number
+  letoDo?: number
+}
+
+function roundToTwoDecimals(value: number) {
+  return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+export async function getProjectStatistics(filters: ProjectStatisticsFilters = {}) {
+  const yearFilter = filters.letoOd !== undefined || filters.letoDo !== undefined
+    ? {
+        leto_izdaje: {
+          ...(filters.letoOd === undefined ? {} : { gte: filters.letoOd }),
+          ...(filters.letoDo === undefined ? {} : { lte: filters.letoDo }),
+        },
+      }
+    : undefined
+  const projects = await prisma.knjiga.findMany({
+    ...(yearFilter === undefined ? {} : { where: yearFilter }),
+    select: completionSelect,
+  })
+  const prepared = projects.map((project) => ({
+    leto: project.leto_izdaje,
+    izpolnjenost: calculateProjectCompletion(project),
+    cenaMpc: project.cena_mpc === null ? null : Number(project.cena_mpc),
+    subvencija: project.znesek_subvencije === null ? null : Number(project.znesek_subvencije),
+  }))
+  const emptyCount = prepared.filter((project) => project.izpolnjenost === 0).length
+  const completedCount = prepared.filter((project) => project.izpolnjenost === 100).length
+  const prices = prepared.flatMap((project) => project.cenaMpc === null ? [] : [project.cenaMpc])
+  const subsidies = prepared.flatMap((project) => project.subvencija === null || project.subvencija <= 0 ? [] : [project.subvencija])
+  const years = new Map<number | null, number[]>()
+  for (const project of prepared) {
+    const values = years.get(project.leto) ?? []
+    values.push(project.izpolnjenost)
+    years.set(project.leto, values)
+  }
+
+  return {
+    filtri: { letoOd: filters.letoOd ?? null, letoDo: filters.letoDo ?? null },
+    povzetek: {
+      steviloProjektov: prepared.length,
+      praznihProjektov: emptyCount,
+      projektovVTeku: prepared.length - emptyCount - completedCount,
+      dokoncanihProjektov: completedCount,
+      povprecnaIzpolnjenost: prepared.length === 0
+        ? 0
+        : Math.round(prepared.reduce((sum, project) => sum + project.izpolnjenost, 0) / prepared.length),
+    },
+    financniPodatki: {
+      povprecnaCenaMpc: prices.length === 0 ? null : roundToTwoDecimals(prices.reduce((sum, price) => sum + price, 0) / prices.length),
+      skupniZnesekSubvencij: roundToTwoDecimals(subsidies.reduce((sum, subsidy) => sum + subsidy, 0)),
+      steviloSubvencioniranihProjektov: subsidies.length,
+    },
+    poLetih: [...years.entries()]
+      .sort(([first], [second]) => first === null ? 1 : second === null ? -1 : first - second)
+      .map(([leto, completions]) => ({
+        leto,
+        steviloProjektov: completions.length,
+        povprecnaIzpolnjenost: Math.round(completions.reduce((sum, completion) => sum + completion, 0) / completions.length),
+      })),
+  }
+}
+
 function projectCreateData(data: ProjectData): Prisma.KnjigaCreateInput {
   return {
     ...data.fields,

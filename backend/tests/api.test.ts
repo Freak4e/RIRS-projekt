@@ -13,7 +13,7 @@ vi.mock('../src/prisma', () => ({ prisma: {
 import { app } from '../src/app'
 import { prisma } from '../src/prisma'
 import { createAuthToken } from '../src/auth/jwt'
-import { calculateProjectCompletion, getProjects, getProjectById } from '../src/services/projectService'
+import { calculateProjectCompletion, getProjectStatistics, getProjects, getProjectById } from '../src/services/projectService'
 import { effectivePermissions } from '../src/services/permissionService'
 
 const cookie = (id = 1) => `auth_token=${createAuthToken(id)}`
@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 
 describe('API authentication and validation', () => {
-  it.each(['/api/projekti', '/api/avtorji', '/api/users', '/api/uredniki', '/api/vloge', '/api/auth/me'])(
+  it.each(['/api/projekti', '/api/projekti/statistika', '/api/avtorji', '/api/users', '/api/uredniki', '/api/vloge', '/api/auth/me'])(
     'rejects anonymous reads of %s', async (path) => {
       expect((await request(app).get(path)).status).toBe(401)
       expect(prisma.uporabnik.findUnique).not.toHaveBeenCalled()
@@ -82,6 +82,28 @@ describe('API authentication and validation', () => {
     vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['UREDNIK'] } as never)
     expect((await request(app).delete('/api/projekti/1').set('Cookie', cookie())).status).toBe(403)
     expect(prisma.knjiga.delete).not.toHaveBeenCalled()
+  })
+  it('blocks editors from reading project statistics', async () => {
+    vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['UREDNIK'] } as never)
+    expect((await request(app).get('/api/projekti/statistika').set('Cookie', cookie())).status).toBe(403)
+    expect(prisma.knjiga.findMany).not.toHaveBeenCalled()
+  })
+  it('returns project statistics to a main editor', async () => {
+    vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['GLAVNI_UREDNIK'] } as never)
+    vi.mocked(prisma.knjiga.findMany).mockResolvedValue([])
+    const result = await request(app).get('/api/projekti/statistika?letoOd=2024&letoDo=2026').set('Cookie', cookie())
+    expect(result.status).toBe(200)
+    expect(result.body).toMatchObject({
+      filtri: { letoOd: 2024, letoDo: 2026 },
+      povzetek: { steviloProjektov: 0, povprecnaIzpolnjenost: 0 },
+    })
+    expect(prisma.knjiga.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { leto_izdaje: { gte: 2024, lte: 2026 } },
+    }))
+  })
+  it('rejects an invalid statistics year range', async () => {
+    expect((await request(app).get('/api/projekti/statistika?letoOd=2026&letoDo=2024').set('Cookie', cookie())).status).toBe(400)
+    expect(prisma.knjiga.findMany).not.toHaveBeenCalled()
   })
   it('lets the main editor list users', async () => {
     vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({ ...user, vloge: ['GLAVNI_UREDNIK'] } as never)
@@ -198,5 +220,25 @@ describe('project business logic', () => {
     vi.mocked(prisma.knjiga.findFirst).mockResolvedValue(null)
     expect(await getProjectById(7, 99)).toBeNull()
     expect(prisma.knjiga.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 99, uredniki_na_projektu: { some: { id: 7 } } } }))
+  })
+  it('calculates status, financial and yearly project statistics', async () => {
+    vi.mocked(prisma.knjiga.findMany).mockResolvedValue([
+      { leto_izdaje: 2025, naslov: 'Delno izpolnjen', cena_mpc: 24.9, znesek_subvencije: 500 },
+      { leto_izdaje: null, naslov: null, cena_mpc: null, znesek_subvencije: null },
+    ] as never)
+    const result = await getProjectStatistics()
+    expect(result.povzetek).toMatchObject({
+      steviloProjektov: 2,
+      praznihProjektov: 1,
+      projektovVTeku: 1,
+      dokoncanihProjektov: 0,
+    })
+    expect(result.financniPodatki).toEqual({
+      povprecnaCenaMpc: 24.9,
+      skupniZnesekSubvencij: 500,
+      steviloSubvencioniranihProjektov: 1,
+    })
+    expect(result.poLetih).toHaveLength(2)
+    expect(result.poLetih.at(-1)?.leto).toBeNull()
   })
 })
