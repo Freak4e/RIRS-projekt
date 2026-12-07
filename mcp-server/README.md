@@ -36,6 +36,31 @@ imena, strežnik pa namenoma bere procesne okoljske spremenljivke, da se skrivno
 ne shranjujejo v repozitorij. Ob spremembi konfiguracije ponovno zaženi Codex ali
 IDE razširitev ter stanje preveri z `/mcp` oziroma `codex mcp list`.
 
+## Oddaljeni zagon na Renderju
+
+Javni backend ponuja ista orodja prek [MCP Streamable HTTP](https://rirs-projekt-freak4e.onrender.com/mcp).
+Codex pošlje prijavo namenskega računa v glavi HTTP Basic prek HTTPS. Zaledje
+jo preveri prek obstoječe prijave in pokliče projektni API s prijavnim
+piškotkom tega računa. Pri lokalnem zagonu ostane na voljo `stdio`.
+
+V javnem portalu ustvari namenski račun in mu dodeli dovoljenja za prikaz.
+Nato v PowerShellu v korenu repozitorija izvedi:
+
+```powershell
+$mcpLogin = Get-Credential -Message 'Vnesi podatke namenskega računa v javnem portalu'
+$mcpPair = $mcpLogin.UserName + ':' + $mcpLogin.GetNetworkCredential().Password
+$env:MOHORJEVA_MCP_AUTH = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($mcpPair))
+Remove-Variable mcpLogin, mcpPair
+try {
+  codex --no-daemon -c 'mcp_servers.mohorjeva-render.enabled=true' -c 'mcp_servers.mohorjeva-manager.enabled=false'
+} finally {
+  Remove-Item Env:MOHORJEVA_MCP_AUTH
+}
+```
+
+V Codexu z `/mcp` poišči `mohorjeva-render`. Uporabi spodnji primer z
+naslovom projekta, do katerega ima namenski račun dostop.
+
 ## Orodja
 
 | Orodje | Vrsta | Namen in validacija |

@@ -8,6 +8,7 @@ import authorRouter from './routes/author'
 import editorRouter from './routes/editor'
 import projectRouter from './routes/project'
 import customRoleRouter from './routes/customRole'
+import { handleMcp } from './routes/mcp'
 import { requireAuth } from './middleware/requireAuth'
 import { prisma } from './prisma'
 
@@ -15,6 +16,7 @@ export const app = express()
 app.disable('x-powered-by')
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
+app.all('/mcp', handleMcp)
 app.get('/api/health', async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`

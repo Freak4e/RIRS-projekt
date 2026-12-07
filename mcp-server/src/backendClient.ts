@@ -28,21 +28,23 @@ export class BackendClient implements BackendApi {
 
   async request<T>(path: string, options: BackendRequestOptions = {}): Promise<T> {
     if (!path.startsWith('/api/')) throw new Error('Backend pot se mora začeti z /api/.')
-    if (!this.cookie) await this.login()
+    if (!this.cookie) await this.authenticate()
     let response = await this.performRequest(path, options)
     if (response.status === 401) {
       this.cookie = null
-      await this.login()
+      await this.authenticate()
       response = await this.performRequest(path, options)
     }
     return this.parseResponse<T>(response)
   }
 
-  private async login() {
+  async authenticate() {
     const response = await this.fetchImplementation(`${this.config.apiBaseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: this.config.email, geslo: this.config.password }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) throw await this.toBackendError(response, 'Prijava namenskega agentnega računa ni uspela.')
     const cookieHeaders = response.headers as Headers & { getSetCookie?: () => string[] }
@@ -58,6 +60,8 @@ export class BackendClient implements BackendApi {
     return this.fetchImplementation(`${this.config.apiBaseUrl}${path}`, {
       method: options.method ?? 'GET',
       headers,
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     })
   }
