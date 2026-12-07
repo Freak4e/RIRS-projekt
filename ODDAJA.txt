@@ -1,0 +1,8 @@
+GitHub repozitorij:
+https://github.com/Freak4e/RIRS-projekt
+
+Pull request s funkcionalnostjo US-11 – statistika projektov:
+https://github.com/Freak4e/RIRS-projekt/pull/4
+
+Pull request z MCP strežnikom:
+https://github.com/Freak4e/RIRS-projekt/pull/5
