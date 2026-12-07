@@ -36,7 +36,12 @@ const modelContext = `# Podatkovni model MohorjevaManager
 Najprej pokliči \`projekti_seznam\`, nato za izbrani ID \`projekt_podrobnosti\`. \`projekt_ustvari\` uporabi samo ob izrecni zahtevi uporabnika in pojasni, katere podatke boš zapisal. Dostop vedno omejujejo pravice namenskega agentnega računa na backendu.`
 
 export function createMohorjevaServer(backend: BackendApi) {
-  const server = new McpServer({ name: 'mohorjeva-manager', version: '1.0.0' })
+  const server = new McpServer(
+    { name: 'mohorjeva-manager', version: '1.0.0' },
+    {
+      instructions: 'Najprej uporabi projekti_seznam, nato projekt_podrobnosti za izbrani ID. projekt_ustvari je pisalno orodje: pokliči ga samo ob izrecni uporabnikovi zahtevi in prej jasno navedi podatke, ki jih boš zapisal. Backend vedno ponovno preveri pravice namenskega agentnega računa.',
+    },
+  )
 
   server.registerTool(
     'projekti_seznam',
