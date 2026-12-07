@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { Prisma } from '../generated/prisma/client'
 import { requireAuth } from '../middleware/requireAuth'
 import { requirePermission } from '../middleware/requirePermission'
+import { requireRoles } from '../middleware/requireRoles'
 import { hasPermission } from '../services/permissionService'
 import {
   areEditorIdsValid,
@@ -10,6 +11,7 @@ import {
   deleteProject,
   getProjectById,
   getProjects,
+  getProjectStatistics,
   type ProjectData,
   updateProject,
 } from '../services/projectService'
@@ -112,6 +114,32 @@ function handleError(error: unknown, res: Parameters<Parameters<typeof projectRo
 projectRouter.get('/', requireAuth, async (req, res) => {
   try { res.json(await getProjects(req.authUserId!)) }
   catch (error) { handleError(error, res, 'pridobivanju') }
+})
+
+function parseOptionalYear(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value.trim() === '') return null
+  const year = Number(value)
+  return Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : null
+}
+
+projectRouter.get('/statistika', requireAuth, requireRoles('GLAVNI_UREDNIK', 'ADMIN'), async (req, res) => {
+  const letoOd = parseOptionalYear(req.query.letoOd)
+  const letoDo = parseOptionalYear(req.query.letoDo)
+  if (letoOd === null || letoDo === null) {
+    res.status(400).json({ error: 'Leto mora biti celo število med 1000 in 9999.' })
+    return
+  }
+  if (letoOd !== undefined && letoDo !== undefined && letoOd > letoDo) {
+    res.status(400).json({ error: 'Začetno leto ne sme biti večje od končnega.' })
+    return
+  }
+  const filters = {
+    ...(letoOd === undefined ? {} : { letoOd }),
+    ...(letoDo === undefined ? {} : { letoDo }),
+  }
+  try { res.json(await getProjectStatistics(filters)) }
+  catch (error) { handleError(error, res, 'pridobivanju statistike') }
 })
 
 projectRouter.post('/', requireAuth, requirePermission('PROJEKTI_UPRAVLJANJE'), async (req, res) => {
