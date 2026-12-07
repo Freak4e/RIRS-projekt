@@ -7,6 +7,7 @@ import Prijava from '../src/pages/Prijava/Prijava'
 import ProjektPodrobnosti from '../src/pages/Projekti/ProjektPodrobnosti'
 import Uporabniki from '../src/pages/Uporabniki/Uporabniki'
 import Vloge from '../src/pages/Vloge/Vloge'
+import Statistika from '../src/pages/Statistika/Statistika'
 import { usePermissions } from '../src/hooks/usePermissions'
 
 describe('project completion badge', () => {
@@ -136,5 +137,46 @@ describe('custom roles', () => {
     fireEvent.change(screen.getByLabelText('Vidi dodeljene projekte za Zunanji lektor'), { target: { value: 'allow' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ustvari vlogo' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/vloge', expect.objectContaining({ method: 'POST' })))
+  })
+})
+
+describe('project statistics', () => {
+  const statistics = {
+    filtri: { letoOd: null, letoDo: null },
+    povzetek: { steviloProjektov: 12, praznihProjektov: 2, projektovVTeku: 7, dokoncanihProjektov: 3, povprecnaIzpolnjenost: 64 },
+    financniPodatki: { povprecnaCenaMpc: 24.9, skupniZnesekSubvencij: 1500, steviloSubvencioniranihProjektov: 2 },
+    poLetih: [{ leto: 2025, steviloProjektov: 12, povprecnaIzpolnjenost: 64 }],
+  }
+
+  it('shows statistics and applies an inclusive year range', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => statistics })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MemoryRouter><Statistika /></MemoryRouter>)
+
+    expect(await screen.findByLabelText('Povprečna izpolnjenost 64 %')).toBeVisible()
+    expect(screen.getByText(/24,90.*€/)).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Od leta'), { target: { value: '2024' } })
+    fireEvent.change(screen.getByLabelText('Do leta'), { target: { value: '2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prikaži statistiko' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/projekti/statistika?letoOd=2024&letoDo=2026', expect.anything()))
+  })
+
+  it('shows the backend rejection message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Za to dejanje nimaš ustreznih pravic.' }) }))
+    render(<MemoryRouter><Statistika /></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Za to dejanje nimaš ustreznih pravic.')
+  })
+
+  it('rejects a reversed year range before another request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => statistics })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MemoryRouter><Statistika /></MemoryRouter>)
+    await screen.findByLabelText('Povprečna izpolnjenost 64 %')
+    fireEvent.change(screen.getByLabelText('Od leta'), { target: { value: '2026' } })
+    fireEvent.change(screen.getByLabelText('Do leta'), { target: { value: '2024' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prikaži statistiko' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Začetno leto ne sme biti večje od končnega.')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

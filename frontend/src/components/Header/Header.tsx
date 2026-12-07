@@ -28,7 +28,7 @@ function Header() {
   return (
     <header className={styles.header}>
       <nav className={styles.navigation}>
-        {[...sections, ...(canManageUsers ? [{ label: 'Uporabniki', to: '/uporabniki' }] : []), ...(canManage ? [{ label: 'Vloge', to: '/vloge' }] : [])].map(({ label, to }) => (
+        {[...sections, ...(canManage ? [{ label: 'Statistika', to: '/statistika' }] : []), ...(canManageUsers ? [{ label: 'Uporabniki', to: '/uporabniki' }] : []), ...(canManage ? [{ label: 'Vloge', to: '/vloge' }] : [])].map(({ label, to }) => (
           <NavLink
             className={({ isActive }) =>
               `${styles.navButton}${isActive ? ` ${styles.active}` : ''}`
