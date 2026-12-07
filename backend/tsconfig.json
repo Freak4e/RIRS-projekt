@@ -4,8 +4,12 @@
     "module": "preserve",
     "moduleResolution": "bundler",
 
-    "rootDir": "./src",
+    "rootDir": "..",
     "outDir": "./dist",
+    "paths": {
+      "@modelcontextprotocol/server": ["./node_modules/@modelcontextprotocol/server"],
+      "zod/v4": ["./node_modules/zod/v4"]
+    },
 
     "strict": true,
     "noUncheckedIndexedAccess": true,

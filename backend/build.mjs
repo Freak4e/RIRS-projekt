@@ -8,5 +8,6 @@ await build({
   target: 'node24',
   format: 'esm',
   packages: 'external',
+  external: ['@modelcontextprotocol/server', 'zod/v4'],
   sourcemap: true,
 })

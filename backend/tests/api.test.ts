@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import bcrypt from 'bcrypt'
 
 vi.mock('../src/prisma', () => ({ prisma: {
   uporabnik: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -23,6 +24,51 @@ beforeEach(() => {
   vi.resetAllMocks()
   process.env.JWT_SECRET = 'only-for-tests-a-long-fixed-secret'
   vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue(user as never)
+})
+
+describe('MCP prek HTTP', () => {
+  const rpc = (method: string, params = {}) => ({ jsonrpc: '2.0', id: 1, method, params })
+  const send = (method: string, params = {}, authorization?: string) => {
+    const call = request(app).post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .send(rpc(method, params))
+    return authorization ? call.set('Authorization', authorization) : call
+  }
+  const basic = 'Basic ' + Buffer.from('agent@example.invalid:test-password').toString('base64')
+
+  it('rejects anonymous calls before accessing the database', async () => {
+    expect((await send('tools/list')).status).toBe(401)
+    expect(prisma.uporabnik.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('rejects browser origins even if credentials are provided', async () => {
+    expect((await send('tools/list', {}, basic).set('Origin', 'https://other.example')).status).toBe(403)
+    expect(prisma.uporabnik.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('lists tools for a valid agent and preserves project write permissions', async () => {
+    const passwordHash = await bcrypt.hash('test-password', 4)
+    vi.mocked(prisma.uporabnik.findUnique).mockResolvedValue({
+      ...user, email: 'agent@example.invalid', vloge: ['UREDNIK'], gesloHash: passwordHash,
+    } as never)
+    const listing = await send('tools/list', {}, basic)
+    expect(listing.status).toBe(200)
+    expect(listing.text).toContain('projekti_seznam')
+    expect(listing.text).toContain('projekt_podrobnosti')
+    expect(listing.text).toContain('projekt_ustvari')
+    const resources = await send('resources/list', {}, basic)
+    expect(resources.status).toBe(200)
+    expect(resources.text).toContain('mohorjeva://podatkovni-model')
+    const denied = await send('tools/call', { name: 'projekt_ustvari', arguments: { naslov: 'Test' } }, basic)
+    expect(denied.status).toBe(200)
+    expect(denied.text).toContain('"isError":true')
+    expect(denied.text).toContain('403')
+    expect(prisma.knjiga.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects invalid credentials', async () => {
+    expect((await send('tools/list', {}, basic)).status).toBe(401)
+  })
 })
 
 describe('API authentication and validation', () => {

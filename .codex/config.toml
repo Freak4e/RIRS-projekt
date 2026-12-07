@@ -10,3 +10,19 @@ args = ["-y", "@playwright/mcp@0.0.86", "--isolated"]
 startup_timeout_sec = 30
 tool_timeout_sec = 60
 default_tools_approval_mode = "auto"
+
+[mcp_servers.mohorjeva-manager]
+command = "node"
+args = ["mcp-server/dist/index.js"]
+env_vars = ["MOHORJEVA_API_URL", "MCP_AGENT_EMAIL", "MCP_AGENT_PASSWORD"]
+startup_timeout_sec = 15
+tool_timeout_sec = 60
+default_tools_approval_mode = "writes"
+
+[mcp_servers.mohorjeva-render]
+enabled = false
+url = "https://rirs-projekt-freak4e.onrender.com/mcp"
+env_http_headers = { Authorization = "MOHORJEVA_MCP_AUTH" }
+startup_timeout_sec = 45
+tool_timeout_sec = 60
+default_tools_approval_mode = "writes"
