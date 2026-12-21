@@ -1,0 +1,19 @@
+ENABLE_LINTERS:
+  - TYPESCRIPT_ES
+  - TSX_ESLINT
+  - JAVASCRIPT_ES
+  - JSX_ESLINT
+  - COPYPASTE_JSCPD
+  - REPOSITORY_SEMGREP
+  - REPOSITORY_TRIVY
+
+# CI mounts a snapshot with only added/changed source files and the npm lockfiles.
+# Project-mode tools (JSCPD, Semgrep, Trivy) see this same boundary.
+VALIDATE_ALL_CODEBASE: true
+IGNORE_GITIGNORED_FILES: false
+SHOW_ELAPSED_TIME: true
+GITHUB_COMMENT_REPORTER: false
+FILEIO_REPORTER: false
+REPOSITORY_SEMGREP_RULESETS: [p/security-audit, p/nodejs, p/react]
+REPOSITORY_SEMGREP_ARGUMENTS: [--metrics, "off", --error]
+REPOSITORY_TRIVY_ARGUMENTS: [--scanners, vuln, --severity, "HIGH,CRITICAL", --include-dev-deps]

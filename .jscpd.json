@@ -1,0 +1,16 @@
+{
+  "threshold": 10,
+  "minLines": 8,
+  "minTokens": 65,
+  "format": ["javascript", "typescript", "jsx", "tsx"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/generated/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/eslint.config.mjs"
+  ]
+}
