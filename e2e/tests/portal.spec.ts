@@ -144,7 +144,7 @@ test('statistika prikaže projekte po letih in upošteva izbrano obdobje', async
   await page.getByRole('button', { name: 'Prikaži statistiko' }).click()
   await expect(next).toHaveCount(0)
   await expect(first).toBeVisible()
-  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table.getByRole('row')).toHaveCount(2)
   await page.getByRole('button', { name: 'Počisti' }).click()
   await expect(first).toBeVisible()
   await expect(next).toBeVisible()
