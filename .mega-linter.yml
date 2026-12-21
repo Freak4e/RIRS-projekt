@@ -14,6 +14,7 @@ IGNORE_GITIGNORED_FILES: false
 SHOW_ELAPSED_TIME: true
 GITHUB_COMMENT_REPORTER: false
 FILEIO_REPORTER: false
+JAVASCRIPT_ES_FILE_EXTENSIONS: [.js, .mjs, .cjs]
+TYPESCRIPT_ES_FILE_EXTENSIONS: [.ts, .mts, .cts]
 REPOSITORY_SEMGREP_RULESETS: [p/security-audit, p/nodejs, p/react]
-REPOSITORY_SEMGREP_ARGUMENTS: [--metrics, "off", --error]
 REPOSITORY_TRIVY_ARGUMENTS: [--scanners, vuln, --severity, "HIGH,CRITICAL", --include-dev-deps]

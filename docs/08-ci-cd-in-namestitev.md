@@ -14,13 +14,35 @@ Workflow `.github/workflows/ci-cd.yml` se sproži ob PR v `main` in pushu na `ma
 | --- | --- |
 | `lint` | Oxlint za frontend in backend; konfiguraciji `.oxlintrc.json`; napake in opozorila povzročijo neuspeh. |
 | `build` | Node 24, `npm ci`, frontend Vite, backend TypeScript + esbuild, runtime Docker slika; artefakt `application-build` vsebuje oba `dist`, arhivirano sliko in skript za namestitev. |
-| `test` | Vitest, Testing Library in Supertest; PostgreSQL service za integracijske teste; poročili HTML, LCOV in JSON sta v `coverage-reports`, tudi ob neuspešnem testu. |
+| `unit-tests` | Vitest, Testing Library, Supertest in PostgreSQL. Poročila HTML, LCOV in JSON so v artefaktu `coverage-reports` tudi ob neuspehu. |
+| `e2e` | Pet testov v Chromiumu proti zgrajenemu portalu in ločeni bazi PostgreSQL. Ob neuspehu Playwright ohrani video in sled. |
+| `analysis` | MegaLinter analizira dodane in spremenjene datoteke JS/TS, Trivy pa ob vsakem PR pregleda npm lockfile, tudi če se odvisnosti niso spremenile. |
+| `agent-scan` | Ob spremembah konfiguracije agenta Cisco Skill Scanner statično pregleda skille, skript pa preveri Codexove in MCP konfiguracije brez zagona strežnikov. |
+| `test` | Obvezni status potrdi enotske in integracijske teste. Na PR-ju zahteva tudi uspeh E2E, MegaLinterja in pregleda agenta, kadar je ta potreben. |
+| `pr-report` | Na PR objavi izide in povezave do artefaktov. Za zunanje forke poročilo objavi `ci-fork-report.yml`, ko je ta workflow na privzeti veji. |
 | `deploy` | Samo push na `main`, `needs: [lint, build, test]`, okolje `production`; prenese artefakt, naloži sliko, jo objavi v GHCR in prek Render API namesti točno njen digest. Počaka na stanje `live` in preveri javni frontend ter `/api/health`. |
 
 `actions/setup-node` predpomni npm prenosni predpomnilnik po obeh lock datotekah.
 `npm ci` še vedno zagotavlja ponovljivo namestitev. V `deploy` ni `npm install`,
 `npm run build` ali `docker build`; Render uporabi **Existing Image**, ne gradnje
 iz repozitorija. Prisma migracije tečejo ob zagonu že zgrajene slike.
+
+E2E testi v `e2e/tests/portal.spec.ts` preizkusijo prijavo in odjavo, urejanje
+projekta, povezovanje avtorja s projektom, dodelitev projekta uredniku in
+filtriranje statistike po letih. Za lokalni zagon pripravi ločeno testno bazo,
+nastavi `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` in `JWT_SECRET`, zgradi oba
+dela (frontend z `VITE_API_URL=/api`) ter poženi migracije in seed po navodilih
+v `AGENTS.md`. Nato izvedi `npm ci --prefix e2e`,
+`npm run browser:install --prefix e2e` in `npm test --prefix e2e`. Na Windowsu
+lahko uporabiš `npm.cmd`. Pred zagonom test iz nastavljenih spremenljivk prevzame
+isti račun in odpre zgrajeni portal na `http://127.0.0.1:4173`.
+
+Pravila MegaLinterja so v `.mega-linter.yml`, `eslint.config.mjs` in
+`.jscpd.json`. ESLint med drugim zavrne nedosegljivo kodo, neuporabljene
+spremenljivke, prazne bloke `catch`, označeno nedokončano implementacijo in
+`test.skip` ali `test.only`. JSCPD dovoli največ 10 % podvojene kode iz
+pregledanih datotek. Trivy zavrne najdbe visoke ali kritične stopnje. V
+komentarju na PR sta povzetek izidov in povezava do podrobnega poročila.
 
 Za dokaz zaščite ustvarimo PR z namernim `debugger` stavkom, preverimo padec
 `lint` in blokirano združevanje, nato v isti veji napako odstranimo. Konkretne
