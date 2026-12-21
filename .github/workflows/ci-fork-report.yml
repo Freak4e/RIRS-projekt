@@ -1,0 +1,58 @@
+name: CI report for fork pull requests
+
+on:
+  workflow_run:
+    workflows: [CI/CD]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  report:
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name != github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      # This job only reads GitHub's metadata. It never checks out code or
+      # downloads files from the fork workflow while holding a write token.
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const repo = context.repo
+            const run = context.payload.workflow_run
+            const { data: pulls } = await github.rest.pulls.list({
+              ...repo, state: 'open', base: 'main',
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            })
+            const pull = pulls.find(item => item.head.sha === run.head_sha &&
+              item.head.repo?.id === run.head_repository.id)
+            if (!pull) return
+
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt,
+              { ...repo, run_id: run.id, attempt_number: run.run_attempt })
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts,
+              { ...repo, run_id: run.id })
+            const conclusion = name => jobs.find(job => job.name === name)?.conclusion ?? 'brez rezultata'
+            const artifact = (name, label) => {
+              const file = artifacts.find(item => item.name === `${name}-${run.run_attempt}` && !item.expired)
+              return file ? `  - [${label}](${run.html_url}/artifacts/${file.id})` : ''
+            }
+            const scan = jobs.find(job => job.name === 'Agent configuration security')
+            const agentStatus = scan?.conclusion === 'success' &&
+              scan.steps?.find(step => step.name === 'Statically scan project skills')?.conclusion === 'skipped'
+              ? 'preskočen (konfiguracija je nespremenjena)'
+              : conclusion('Agent configuration security')
+            const body = [
+              '### Preverjanja CI/CD', '',
+              `- Enotski in integracijski testi: **${conclusion('Unit and PostgreSQL integration tests')}**`,
+              `- Pet Playwright E2E testov: **${conclusion('Playwright E2E')}**`,
+              artifact('playwright-report', 'Playwright HTML poročilo'),
+              artifact('playwright-failure-videos', 'Videoposnetki neuspelih testov'),
+              `- MegaLinter (ESLint, JSCPD, Semgrep, Trivy): **${conclusion('MegaLinter')}**`,
+              artifact('megalinter-report', 'Rezultati analize kode in odvisnosti'),
+              `- Varnostni pregled agenta in MCP: **${agentStatus}**`,
+              artifact('agent-security-report', 'Rezultati varnostnega pregleda'),
+            ].filter(Boolean).join('\n')
+            await github.rest.issues.createComment({ ...repo, issue_number: pull.number,
+              body: `${body}\n\n[Zagon CI/CD (poskus ${run.run_attempt})](${run.html_url}/attempts/${run.run_attempt})` })

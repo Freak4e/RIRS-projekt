@@ -71,8 +71,8 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-  test:
-    name: test
+  unit-tests:
+    name: Unit and PostgreSQL integration tests
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -118,6 +118,235 @@ jobs:
             backend/coverage/
           if-no-files-found: error
           retention-days: 14
+
+  e2e:
+    name: Playwright E2E
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      videos: ${{ steps.videos.outputs.artifact-url }}
+      report: ${{ steps.report.outputs.artifact-url }}
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: portal
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: portal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U portal -d portal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix e2e
+      - name: Prepare isolated test account
+        run: |
+          password=$(openssl rand -hex 24)
+          jwt_secret=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "::add-mask::$jwt_secret"
+          {
+            echo 'ADMIN_EMAIL=ci-admin@example.invalid'
+            echo "ADMIN_PASSWORD=$password"
+            echo "JWT_SECRET=$jwt_secret"
+          } >> "$GITHUB_ENV"
+      - run: npm run build --prefix frontend
+        env:
+          VITE_API_URL: /api
+      - run: npm run build --prefix backend
+      - run: npm run db:migrate --prefix backend
+      - run: npm run db:seed --prefix backend
+      - run: npm run browser:install --prefix e2e -- --with-deps
+      - name: Run five browser tests
+        id: playwright
+        run: npm test --prefix e2e
+      - name: Upload videos of failed tests
+        if: ${{ !cancelled() && steps.playwright.outcome == 'failure' }}
+        id: videos
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-failure-videos-${{ github.run_attempt }}
+          path: e2e/test-results/**/*.webm
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() && steps.playwright.outcome != 'skipped' }}
+        id: report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report-${{ github.run_attempt }}
+          path: e2e/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+  analysis:
+    name: MegaLinter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      report: ${{ steps.report.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Stage changed source files and dependency manifests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/stage-pr-analysis.sh "$BASE_SHA" "$RUNNER_TEMP/rirs-analysis"
+      - name: Run ESLint, JSCPD, Semgrep and Trivy
+        run: |
+          docker run --rm \
+            --volume "$RUNNER_TEMP/rirs-analysis:/tmp/lint" \
+            --env DEFAULT_WORKSPACE=/tmp/lint \
+            ghcr.io/oxsecurity/megalinter-javascript:v10.2.0
+      - name: Upload MegaLinter results
+        if: ${{ !cancelled() }}
+        id: report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: megalinter-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rirs-analysis/megalinter-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  agent-scan:
+    name: Agent configuration security
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
+      report: ${{ steps.report.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect agent configuration changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/rirs-changed-paths"
+          if grep -Eq '(^|/)SKILL\.md$|^\.(agents/skills/|codex/)|^(AGENTS\.md|\.mcp\.json|\.github/mcp\.json|\.vscode/mcp\.json)$' "$RUNNER_TEMP/rirs-changed-paths"; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            echo 'No agent configuration changes; scan not needed.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-python@v6
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install Cisco Skill Scanner
+        if: steps.changes.outputs.changed == 'true'
+        run: python -m pip install cisco-ai-skill-scanner==2.3.4
+      - name: Statically scan project skills
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          mkdir -p agent-scan-report
+          if [[ -d .agents/skills ]] && [[ -n "$(find .agents/skills -type f -name SKILL.md -print -quit)" ]]; then
+            skill-scanner scan-all .agents/skills --recursive --format markdown \
+              --output agent-scan-report/skills.md --fail-on-severity high
+          else
+            echo 'No project skills found.' > agent-scan-report/skills.md
+          fi
+      - name: Scan Codex and MCP files without starting servers
+        if: ${{ !cancelled() && steps.changes.outputs.changed == 'true' }}
+        shell: bash
+        run: |
+          mkdir -p agent-scan-report
+          python scripts/scan-agent-config.py .codex/config.toml .codex/hooks.json \
+            .mcp.json .github/mcp.json .vscode/mcp.json | tee agent-scan-report/configuration.txt
+      - name: Upload security scan results
+        if: ${{ !cancelled() && steps.changes.outputs.changed == 'true' }}
+        id: report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: agent-security-report-${{ github.run_attempt }}
+          path: agent-scan-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+  test:
+    name: test
+    needs: [unit-tests, e2e, analysis, agent-scan]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks applicable to the event
+        env:
+          UNIT: ${{ needs.unit-tests.result }}
+          E2E: ${{ needs.e2e.result }}
+          ANALYSIS: ${{ needs.analysis.result }}
+          AGENT: ${{ needs.agent-scan.result }}
+        run: |
+          echo "Unit and integration: $UNIT"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            echo "E2E: $E2E; MegaLinter: $ANALYSIS; Agent scan: $AGENT"
+            test "$UNIT/$E2E/$ANALYSIS/$AGENT" = success/success/success/success
+          else
+            test "$UNIT" = success
+          fi
+
+  pr-report:
+    name: Comment CI results on the PR
+    needs: [unit-tests, e2e, analysis, agent-scan]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      UNIT: ${{ needs.unit-tests.result }}
+      E2E: ${{ needs.e2e.result }}
+      VIDEO: ${{ needs.e2e.outputs.videos }}
+      E2E_REPORT: ${{ needs.e2e.outputs.report }}
+      ANALYSIS: ${{ needs.analysis.result }}
+      ANALYSIS_REPORT: ${{ needs.analysis.outputs.report }}
+      AGENT: ${{ needs.agent-scan.result }}
+      AGENT_CHANGED: ${{ needs.agent-scan.outputs.changed }}
+      AGENT_REPORT: ${{ needs.agent-scan.outputs.report }}
+    steps:
+      - name: Post results and artifact links
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$AGENT" == success && "$AGENT_CHANGED" == false ]]; then
+            AGENT='preskočen (konfiguracija je nespremenjena)'
+          fi
+          {
+            printf '### Preverjanja CI/CD\n\n'
+            printf -- '- Enotski in integracijski testi: **%s**\n' "$UNIT"
+            printf -- '- Pet Playwright E2E testov: **%s**\n' "$E2E"
+            if [[ -n "$E2E_REPORT" ]]; then printf '  - [Playwright HTML poročilo](%s)\n' "$E2E_REPORT"; fi
+            if [[ -n "$VIDEO" ]]; then printf '  - [Videoposnetki neuspelih testov](%s)\n' "$VIDEO"; fi
+            printf -- '- MegaLinter (ESLint, JSCPD, Semgrep, Trivy): **%s**\n' "$ANALYSIS"
+            if [[ -n "$ANALYSIS_REPORT" ]]; then printf '  - [Rezultati analize kode in odvisnosti](%s)\n' "$ANALYSIS_REPORT"; fi
+            printf -- '- Varnostni pregled agenta in MCP: **%s**\n' "$AGENT"
+            if [[ -n "$AGENT_REPORT" ]]; then printf '  - [Rezultati varnostnega pregleda](%s)\n' "$AGENT_REPORT"; fi
+            printf '\n[Zagon CI/CD (poskus %s)](%s/attempts/%s)\n' "$GITHUB_RUN_ATTEMPT" "$run_url" "$GITHUB_RUN_ATTEMPT"
+          } > "$RUNNER_TEMP/rirs-pr-results.md"
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/rirs-pr-results.md"
 
   deploy:
     name: deploy
