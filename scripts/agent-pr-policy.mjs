@@ -76,11 +76,12 @@ function github() {
   return { root, request, list }
 }
 
-async function load(git, number) {
+async function load(git, number, agentOnly = true) {
   const path = `${git.root}/pulls/${number}`
   const pull = await git.request(path)
+  const canWriteBranch = pull.head.repo?.full_name === process.env.GITHUB_REPOSITORY
   if (pull.state !== 'open' || pull.base.ref !== 'main' ||
-      pull.head.repo?.full_name !== process.env.GITHUB_REPOSITORY || !isAgent(pull)) return null
+      (agentOnly && (!canWriteBranch || !isAgent(pull)))) return null
   const numberOfIssue = issueNumber(pull.body)
   const [files, issue] = await Promise.all([
     git.list(`${path}/files`),
@@ -172,17 +173,18 @@ async function reconcile(git) {
         await status(git, sha, policyStatus, state, reason)
       }
     }
-    if (!isAgent(pull) && !labelsOf(pull).includes('needs-human')) {
+    const managedByAgent = isAgent(pull)
+    if (!managedByAgent && !labelsOf(pull).includes('needs-human') && !issueNumber(pull.body)) {
       await set('success', 'Ordinary pull request')
       continue
     }
-    const context = await load(git, pull.number)
-    if (isAgent(pull) && !context) {
+    const context = await load(git, pull.number, managedByAgent)
+    if (managedByAgent && !context) {
       await set('pending', 'Agent pull request must use a branch in this repository')
       continue
     }
     if (context && context.pull.head.sha !== sha) continue
-    const human = !context || context.policy.humanRequired
+    const human = !managedByAgent || !context || context.policy.humanRequired
     if (human) {
       const reviews = await git.list(`${git.root}/pulls/${pull.number}/reviews`)
       const approved = latestHumanApproval(reviews, pull.user.login, sha)
