@@ -1,0 +1,55 @@
+name: Agent merge policy
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled, edited]
+  merge_group:
+    types: [checks_requested]
+  workflow_run:
+    workflows: [CI/CD, Agent PR review]
+    types: [completed]
+  schedule:
+    - cron: '12,27,42,57 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: agent-merge-policy-${{ github.event_name == 'merge_group' && github.sha || 'reconcile' }}
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.event_name != 'merge_group' && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      statuses: write
+      issues: read
+      pull-requests: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - run: node scripts/agent-pr-policy.mjs reconcile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT_QUEUE_ENABLED: ${{ vars.AGENT_QUEUE_ENABLED }}
+
+  queue:
+    name: agent-merge-policy
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the native queue's candidate
+        run: |
+          # GitHub only builds a queue candidate after checking each PR's required statuses.
+          test "$BASE_REF" = refs/heads/main
+          test "$HEAD_SHA" = "$GITHUB_SHA"
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
