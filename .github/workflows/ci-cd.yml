@@ -3,6 +3,8 @@ name: CI/CD
 on:
   pull_request:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
 
@@ -35,6 +37,7 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm run lint --prefix frontend
       - run: npm run lint --prefix backend
+      - run: node --test scripts/agent-pr-policy.test.mjs
 
   build:
     name: build
@@ -121,7 +124,7 @@ jobs:
 
   e2e:
     name: Playwright E2E
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -198,7 +201,7 @@ jobs:
 
   analysis:
     name: MegaLinter
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -210,7 +213,7 @@ jobs:
           persist-credentials: false
       - name: Stage changed source files and dependency manifests
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: bash scripts/stage-pr-analysis.sh "$BASE_SHA" "$RUNNER_TEMP/rirs-analysis"
       - name: Run ESLint, JSCPD, Semgrep and Trivy
         run: |
@@ -230,7 +233,7 @@ jobs:
 
   agent-scan:
     name: Agent configuration security
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -244,7 +247,7 @@ jobs:
       - name: Detect agent configuration changes
         id: changes
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           git diff --name-only --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/rirs-changed-paths"
           if grep -Eq '(^|/)SKILL\.md$|^\.(agents/skills/|codex/)|^(AGENTS\.md|\.mcp\.json|\.github/mcp\.json|\.vscode/mcp\.json)$' "$RUNNER_TEMP/rirs-changed-paths"; then
@@ -301,7 +304,7 @@ jobs:
           AGENT: ${{ needs.agent-scan.result }}
         run: |
           echo "Unit and integration: $UNIT"
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == merge_group ]]; then
             echo "E2E: $E2E; MegaLinter: $ANALYSIS; Agent scan: $AGENT"
             test "$UNIT/$E2E/$ANALYSIS/$AGENT" = success/success/success/success
           else
@@ -351,7 +354,7 @@ jobs:
   deploy:
     name: deploy
     needs: [lint, build, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.lint.result == 'success' && needs.build.result == 'success' && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
