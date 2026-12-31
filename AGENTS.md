@@ -74,3 +74,23 @@ ADR v `docs/adr/`; za zagon in CI preberi `docs/08-ci-cd-in-namestitev.md`.
 ## MCP
 
 Playwright MCP je nastavljen v `.codex/config.toml` brez žetonov. Uporabi ga za pregled ključnih tokov v lokalnem vmesniku; pred pregledom zaženi aplikacijo.
+
+## Delo iz GitHub issues
+
+- Pred delom preberi vgrajeni **Issue Type** in oznaki `size:small` oziroma
+  `size:large`. Zahtevaj natanko eno oznako velikosti. Ob manjkajočih ali
+  nasprotujočih si podatkih prosi za razjasnitev v issueju.
+- Za majhen **Bug** ali **Task** omeji spremembo na opisani problem in preveri
+  normalni uporabniški tok ter primer, ki je povzročil težavo.
+- Za velik issue pred urejanjem zapiši v issue načrt, posledice in preverjanja.
+  Za **Feature** pripravi `spec.md`, `plan.md` in `tasks.md` v `docs/specs/`.
+  Obseg dokumentov prilagodi velikosti. Specifikacija vsebuje sprejemne kriterije.
+- Za vsak issue odpri svoj PR v `main` in v opis napiši `Closes #<številka>`,
+  kaj si preveril in kakšen je bil rezultat. Agent za implementacijo samo
+  posodablja svojo vejo. Odobritev in združitev opravi ločen proces.
+- Popravke na podlagi pregleda ali CI sproža workflow **Agent PR review**.
+  Oznaki `agent-fix-1` in `agent-fix-2` sta zapis rezerviranih poskusov.
+  Po drugem neuspešnem popravku se ustavi z oznako `needs-human`.
+- Pregledovalec je ločena vloga in poroča o napakah na trenutnem commitu.
+  Občutljive datoteke ali oznaka `needs-human` zahtevajo človeško potrditev.
+  Za `size:large` in za **Feature** je potrebna človeška potrditev zadnjega commita.
