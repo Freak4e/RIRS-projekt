@@ -162,6 +162,13 @@ async function recordReview(git, number, sha) {
 }
 
 async function reconcile(git) {
+  let queueEnabled = false
+  if (process.env.AGENT_QUEUE_ENABLED === 'true') {
+    const [owner, name] = process.env.GITHUB_REPOSITORY.split('/')
+    const query = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeQueue(branch:"main"){id}}}'
+    const response = await git.request('/graphql', 'POST', { query, variables: { owner, name } })
+    queueEnabled = Boolean(response.data?.repository?.mergeQueue?.id)
+  }
   const pulls = await git.list(`${git.root}/pulls?state=open&base=main`)
   for (const pull of pulls) {
     const sha = pull.head.sha
@@ -196,7 +203,7 @@ async function reconcile(git) {
       continue
     }
     await set('success', 'Eligible small issue with successful independent review')
-    if (process.env.AGENT_QUEUE_ENABLED !== 'true' || pull.draft) continue
+    if (!queueEnabled || pull.draft) continue
     const checks = await git.request(`${git.root}/commits/${sha}/check-runs?per_page=100`)
     const actions = checks.check_runs.filter(check => check.app?.slug === 'github-actions')
     if (!['lint', 'build', 'test'].every(name => actions.find(check => check.name === name)?.conclusion === 'success')) continue
